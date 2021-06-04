@@ -1,5 +1,3 @@
-# User Manual
-
 This document shows how _Edyn_ can be used.
 
 # Table of Contents

@@ -130,7 +130,7 @@ edyn::register_external_components<ext_component>(registry);
 // in an external system function.
 ```
 
-The entities in the island worker's registry do not match up with the entities in the main registry, since in `EnTT` there's no possibility to create an entity with a specific value. Thus, _entity mapping_ is done, i.e. for every new entity in the main registry, a corresponding new entity is created in the island worker's private registry and bidirectional map is established. For that reason, components that contain `entt::entity` values need to be transformed into island worker's space when imported, and vice-versa. If your external component has an `entt::entity` in it, it is required to provide a template specialization of the `edyn::merge` function in the `edyn` namespace.
+The entities in the island worker's registry do not match up with the entities in the main registry, since in `EnTT` there's no possibility of creating an entity with a specific value. Thus, _entity mapping_ is done, i.e. for every new entity in the main registry, a corresponding new entity is created in the island worker's private registry and bidirectional map is established. For that reason, components that contain `entt::entity` values need to be transformed into island worker's space when imported, and vice-versa. If your external component has an `entt::entity` in it, it is required to provide a template specialization of the `edyn::merge` function in the `edyn` namespace.
 
 ```cpp
 struct ext_component {
@@ -139,7 +139,8 @@ struct ext_component {
 
 namespace edyn {
     // This function takes the old and the new component and a context which has the entity map.
-    // `old_comp` will be nullptr if `merge_type` is `created`, but that's not relevant in this case.
+    // `old_comp` will be nullptr if this component was just created, but that's not relevant
+    // in this case.
     template<> inline
     void merge(const ext_component *old_comp, ext_component &new_comp, merge_context &ctx) {
         // Map entity from remote to local.
@@ -150,6 +151,8 @@ namespace edyn {
 // Register external component later.
 edyn::register_external_components<ext_component>(registry);
 ```
+
+Now, when components of this type are imported into the island worker's private registry, it will point to the correct entity.
 
 # Observing collision events
 

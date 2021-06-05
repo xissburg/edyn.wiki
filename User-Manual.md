@@ -4,6 +4,8 @@ This document shows how `Edyn` can be used.
 
 - [Introduction](#introduction)
 - [Creating a scene](#creating-a-scene)
+- [Modifying components](#modifying-components)
+- [External components and systems](#external-components-and-systems)
 - [Closest point calculation](#closest-point-calculation)
 
 # Introduction
@@ -34,6 +36,7 @@ The main features include:
   - Point constraint: constrains two bodies at a point.
   - Gravity constraint: applies gravitational force between two entities following Newton's law of gravitation.
   - Null constraint: a constraint that does nothing. It can be used to create an edge in the entity graph and ensure that two entities always live in the same island.
+- Sequential-Impulses constraint solver.
 - Raycasting.
 
 # Creating a scene and running a simulation
@@ -78,6 +81,14 @@ edyn::deinit();
 ```
 
 All rigid bodies have the `edyn::position` and `edyn::orientation` components, however these should not be used for rendering or else the result will have noticeable stutter. That is because the simulation always runs in steps of fixed delta time and the data coming from different island workers might not be exactly synchronized to the same point in time. To ameliorate these issues, interpolation/extrapolation is done to align the state of all rigid bodies to the same point in time, and that state is available in the `edyn::present_position` and `edyn::present_orientation` components.
+
+# Modifying components
+
+Due to its multithreaded nature, changes to components in the main registry will not be automatically propagated to the island workers. Whenever a relevant component changes, it's important to notify `Edyn` about it.
+
+# External components and systems
+
+In most cases, running the logic that pertains to dynamic entities in the main thread and pushing changes to their islands is a rather wasteful choice. It also does not operate on the latest data nor it has the chance to run in every step of the simulation since the main thread is usually updated at a lower rate than the island worker (e.g. 60 Hz in the main thread vs 120 Hz in the island worker). For that reason, `Edyn` allows external systems to run in the island workers, before and after every step of the simulation. These external systems have access to the worker's private registry and can modify the entities directly. It may be desirable to have external components be present in the worker's registry as well. Components that are not `Edyn`'s own will not be shared with island workers automatically, since `Edyn` has no knowledge of them and will only share relevant internal components by default. These components can be declared to be shared explicitly.
 
 # Closest point calculation
 

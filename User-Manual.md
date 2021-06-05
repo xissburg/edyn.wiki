@@ -113,8 +113,8 @@ auto bodyB = edyn::make_rigidbody(registry, def);
 // Create a point pivot. It returns an (entity, component) pair.
 auto [point_entity, point_constraint] = edyn::make_constraint<edyn::point_constraint>(registry, bodyA, bodyB);
 // Set pivots.
-point_constraint[0] = {0, 0.5, 0};
-point_constraint[1] = {0, -0.5, 0};
+point_constraint.pivot[0] = {0, 0.5, 0};
+point_constraint.pivot[1] = {0, -0.5, 0};
 // Not necessary to mark it as dirty because it's a new entity and it will be
 // sent to the island worker in the next update.
 ```

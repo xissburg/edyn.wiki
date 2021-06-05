@@ -17,7 +17,21 @@ It operates in conjunction with an `entt::registry` which makes it ideal for any
 
 `Edyn` builds a graph where rigid bodies are nodes and constraints are edges and finds the [connected components](https://en.wikipedia.org/wiki/Component_(graph_theory)) in this graph to split up the rigid bodies and constraints in subsets which can be simulated in isolation because they do not interact with entities in other connected components. These connected components are also known as _islands_, and each island is simulated in a worker thread, inside an _island worker_. As constraints are created and destroyed (especially contact constraints), it checks if any connected components have merged or split and proceeds to destroy or create new islands. As such, no physics simulation is done in the main thread, as it seeks to offload as much work to the background threads as possible. In the main thread, the _island coordinator_ is responsible for managing all islands. Each island worker has its own private `entt::registry` and after every step of the simulation, it crafts an _island delta_ which contains relevant information about entities and components that were created, updated and destroyed and sends it to the coordinator via a thread-safe message queue. In the main thread, the coordinator merges the island deltas into the main registry.
 
+The physics simulation step happens in each island worker independently. This is the order of major updates:
+
+1. Process messages and island deltas, thus synchronizing state with the main registry, which might create new entities in the local registry.
+2. Detect collision for new contact manifolds that have been imported from the main registry.
+3. Create contact constraints for new contact points. This includes new points generated in the collision detection of imported contact manifolds and contact points that were created in the previous physics step.
+4. Apply external forces such as gravity.
+5. Solve constraints.
+6. Apply constraint impulses.
+7. Integrate velocities to obtain new positions and orientations.
+8. Now that rigid bodies have moved, run the broad-phase collision detection to create/destroy collision pairs (i.e. new contact manifolds).
+9. Perform narrow-phase collision detection to generate new contact points. Contact constraints are not created yet.
+10. Send island delta to coordinator.
+
 The main features include:
+
 - Discrete collision detection using SAT. Collision detection APIs can be used in isolation.
 - Shapes: 
   - Box. 
@@ -156,7 +170,41 @@ Now, when components of this type are imported into the island worker's private 
 
 # Observing collision events
 
+Collision events can be observed using `EnTT`'s signals, such as:
 
+```cpp
+void contact_started(entt::registry &registry, entt::entity entity) {
+    auto &cp = registry.get<edyn::contact_point>(entity);
+    // Do something with contact point.
+}
+
+void contact_ended(entt::registry &registry, entt::entity entity) {
+    // Contact was destroyed.
+}
+
+registry.on_construct<edyn::contact_point>().connect<&contact_started>();
+registry.on_destroy<edyn::contact_point>().connect<&contact_ended>();
+```
+
+Contact points are not updated in the main registry continuously since that would be wasteful by default. In some cases it's desirable to have information such as the contact position, normal vector and applied normal and friction impulse in every frame, which can be used to play sounds or to drive a particle system, for example. If updated contact information is necessary, set the `continuous_contacts` property to true in the `edyn::rigidbody_def`.
+
+The collision impulse is available in a separate component `edyn::constraint_impulse`. It contains an array with the applied impulse for each _constraint row_. What is a row is beyond the scope of this document but for a contact constraint, the first element is the normal impulse and the second is the friction impulse. As observed earlier, contact points are generated at the end of the step, but contact constraints are not created just yet. That means, when a `edyn::contact_point` construction event is triggered, the `edyn::constraint_impulse` will not be there yet. For that reason, if the collision impulse is needed, listen to construction of `edyn::constraint_impulse` instead.
+
+```cpp
+void contact_started(entt::registry &registry, entt::entity entity) {
+    // It could be the impulse of another kind of constraint.
+    if (!registry.has<edyn::contact_constraint>(entity)) {
+        return;
+    }
+
+    auto &imp = registry.get<edyn::constraint_impulse>(entity);
+    auto normal_impulse = imp.values[0];
+    auto friction_impulse = imp.values[1];
+    // Do something with the impulses.
+}
+
+registry.on_construct<edyn:: constraint_impulse >().connect<&contact_started>();
+```
 
 # Closest point calculation
 

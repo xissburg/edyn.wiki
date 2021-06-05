@@ -7,7 +7,9 @@ This document shows how `Edyn` can be used.
 - [Modifying components](#modifying-components)
 - [External components and systems](#external-components-and-systems)
 - [Observing collision events](#observing-collision-events)
+- [Shifting the center of mass](#shifting-the-center-of-mass)
 - [Closest point calculation](#closest-point-calculation)
+- [Ray-casting](#ray-casting)
 
 # Introduction
 
@@ -52,7 +54,7 @@ The main features include:
   - Gravity constraint: applies gravitational force between two entities following Newton's law of gravitation.
   - Null constraint: a constraint that does nothing. It can be used to create an edge in the entity graph and ensure that two entities always live in the same island.
 - Sequential-Impulses constraint solver.
-- Raycasting.
+- Ray-casting.
 - Collision events.
 
 # Creating a scene and running a simulation
@@ -122,7 +124,7 @@ edyn::refresh<edyn::position>(registry, kinematic_entity);
 
 # External components and systems
 
-In most cases, running the logic that pertains to dynamic entities in the main thread and pushing changes to their islands is a rather wasteful choice. It also does not operate on the latest data nor it has the chance to run in every step of the simulation since the main thread can be updated at a lower rate than the island worker (e.g. 60 Hz in the main thread vs 120 Hz in the island worker). For that reason, `Edyn` allows external systems to run in the island workers, before and after every step of the simulation. These external systems have access to the worker's private registry and can modify the entities directly. 
+In most cases, running the logic that pertains to dynamic entities in the main thread and pushing changes to their islands is a rather wasteful choice. It also does not operate on the latest data nor it has the chance to run in every step of the simulation since the main thread can be updated at a lower rate than the island worker (e.g. 60 Hz in the main thread vs 120 Hz in the island worker). For that reason, `Edyn` allows external systems to run in the island workers, before and after every step of the simulation. These external systems have access to the worker's private registry and can modify the components directly. 
 
 ```cpp
 void update_external_systems(entt::registry &registry) {
@@ -203,7 +205,26 @@ void contact_started(entt::registry &registry, entt::entity entity) {
     // Do something with the impulses.
 }
 
-registry.on_construct<edyn:: constraint_impulse >().connect<&contact_started>();
+registry.on_construct<edyn::constraint_impulse>().connect<&contact_started>();
+```
+
+# Shifting the center of mass
+
+By default, the center of mass is the centroid of a shape. An `edyn::compound_shape` can be used to create a shape with a shifted the center of mass. Simply add the desired shape to the compound with a non-zero position within the compound. The moment of inertia will be calculated using the [parallel axis theorem](https://en.wikipedia.org/wiki/Parallel_axis_theorem) with the provided offset.
+
+```cpp
+auto def = edyn::rigidbody_def();
+def.mass = 100;
+
+auto compound = edyn::compound_shape{};
+// Add a box which is not centered in the compound.
+compound.add_shape(edyn::box_shape{0.2, 0.2, 0.2}, edyn::vector3{0.1, 0.1, 0.1}, edyn::quaternion_identity);
+compound.finish();
+
+def.shape_opt = {compound};
+// Calculate inertia of compound using the parallel axis theorem.
+def.update_inertia();
+edyn::make_rigidbody(registry, def);
 ```
 
 # Closest point calculation
@@ -224,3 +245,7 @@ auto result = edyn::collision_result{};
 edyn::collide(box, box, ctx, result);
 // `result` now contains the closest points.
 ```
+
+# Ray-casting
+
+`TODO`

@@ -4,6 +4,7 @@ This document shows how `Edyn` can be used.
 
 - [Introduction](#introduction)
 - [Creating a scene](#creating-a-scene)
+- [Creating constraints](#creating-constraints)
 - [Modifying components](#modifying-components)
 - [External components and systems](#external-components-and-systems)
 - [Observing collision events](#observing-collision-events)
@@ -99,6 +100,26 @@ edyn::deinit();
 ```
 
 All rigid bodies have the `edyn::position` and `edyn::orientation` components, however these should not be used for rendering or else the result will have noticeable stutter. That is because the simulation always runs in steps of fixed delta time and the data coming from different island workers might not be exactly synchronized to the same point in time. To ameliorate these issues, interpolation/extrapolation is done to align the state of all rigid bodies to the same point in time, and that state is available in the `edyn::present_position` and `edyn::present_orientation` components.
+
+# Creating constraints
+
+Constraints can be created between a pair of rigid bodies to tie their motion in some way. Use the `edyn::make_constraint` function to create constraints.
+
+```cpp
+auto def = edyn::rigidbody_def();
+// Configure rigid body...
+auto bodyA = edyn::make_rigidbody(registry, def);
+auto bodyB = edyn::make_rigidbody(registry, def);
+// Create a point pivot. It returns an (entity, component) pair.
+auto [point_entity, point_constraint] = edyn::make_constraint<edyn::point_constraint>(registry, bodyA, bodyB);
+// Set pivots.
+point_constraint[0] = {0, 0.5, 0};
+point_constraint[1] = {0, -0.5, 0};
+// Not necessary to mark it as dirty because it's a new entity and it will be
+// sent to the island worker in the next update.
+```
+
+Do not create `edyn::contact_constraint`s manually.
 
 # Modifying components
 

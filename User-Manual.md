@@ -4,6 +4,7 @@ This document shows how `Edyn` can be used.
 
 - [Introduction](#introduction)
 - [Creating a scene](#creating-a-scene)
+- [Closest point calculation](#closest-point-calculation)
 
 # Introduction
 
@@ -77,3 +78,22 @@ edyn::deinit();
 ```
 
 All rigid bodies have the `edyn::position` and `edyn::orientation` components, however these should not be used for rendering or else the result will have noticeable stutter. That is because the simulation always runs in steps of fixed delta time and the data coming from different island workers might not be exactly synchronized to the same point in time. To ameliorate these issues, interpolation/extrapolation is done to align the state of all rigid bodies to the same point in time, and that state is available in the `edyn::present_position` and `edyn::present_orientation` components.
+
+# Closest point calculation
+
+The collision detection APIs can be used independently. The `edyn::collide` function is overloaded for every pair of shape types and it calculates the closest points between them.
+
+```cpp
+// Calculate closest points between two boxes.
+auto box = edyn::box_shape{edyn::vector3{0.5, 0.5, 0.5}};
+auto ctx = edyn::collision_context{};
+ctx.posA = edyn::vector3{0,0,0};
+ctx.ornA = edyn::quaternion_identity;
+ctx.posB = edyn::vector3{0, 2 * box.half_extents.y, 0};
+ctx.ornB = edyn::quaternion_identity;
+// If the shapes are farther away than `ctx.threshold`, no contact points will be generated.
+ctx.threshold = 0.2;
+auto result = edyn::collision_result{};
+edyn::collide(box, box, ctx, result);
+// `result` now contains the closest points.
+```

@@ -74,7 +74,7 @@ floor_def.kind = edyn::rigidbody_kind::rb_static;
 floor_def.restitution = 1;
 floor_def.friction = 0.5;
 // Plane at the origin with normal point up.
-floor_def.shape_opt = edyn::plane_shape{{0, 1, 0}, 0};
+floor_def.shape = edyn::plane_shape{{0, 1, 0}, 0};
 edyn::make_rigidbody(registry, floor_def);
 
 // Create dynamic rigid body.
@@ -83,7 +83,7 @@ def.friction = 0.8;
 def.mass = 10;
 def.restitution = 0;
 // Box with 0.2 half-length in all dimensions.
-def.shape_opt = edyn::box_shape{0.2, 0.2, 0.2};
+def.shape = edyn::box_shape{0.2, 0.2, 0.2};
 // Set moment of inertia from mass and shape assigned previously.
 def.update_inertia();
 edyn::make_rigidbody(registry, def);
@@ -242,7 +242,7 @@ auto compound = edyn::compound_shape{};
 compound.add_shape(edyn::box_shape{0.2, 0.2, 0.2}, edyn::vector3{0.1, 0.1, 0.1}, edyn::quaternion_identity);
 compound.finish();
 
-def.shape_opt = compound;
+def.shape = compound;
 // Calculate inertia of compound using the parallel axis theorem.
 def.update_inertia();
 edyn::make_rigidbody(registry, def);

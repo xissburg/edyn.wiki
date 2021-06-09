@@ -7,6 +7,7 @@ This document shows how `Edyn` can be used.
 - [Creating constraints](#creating-constraints)
 - [Modifying components](#modifying-components)
 - [External components and systems](#external-components-and-systems)
+- [Collision filtering](#collision-filtering)
 - [Observing collision events](#observing-collision-events)
 - [Shifting the center of mass](#shifting-the-center-of-mass)
 - [Closest point calculation](#closest-point-calculation)
@@ -190,6 +191,10 @@ edyn::register_external_components<ext_component>(registry);
 ```
 
 Now, when components of this type are imported into the island worker's private registry, it will point to the correct entity.
+
+# Collision filtering
+
+`TODO`
 
 # Observing collision events
 

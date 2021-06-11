@@ -57,6 +57,7 @@ The main features include:
   - Null constraint: a constraint that does nothing. It can be used to create an edge in the entity graph and ensure that two entities always live in the same island.
 - Sequential-Impulses constraint solver.
 - Ray-casting.
+- Collision filtering.
 - Collision events.
 
 # Creating a scene and running a simulation
@@ -74,7 +75,7 @@ auto floor_def = edyn::rigidbody_def();
 floor_def.kind = edyn::rigidbody_kind::rb_static;
 floor_def.restitution = 1;
 floor_def.friction = 0.5;
-// Plane at the origin with normal point up.
+// Plane at the origin with normal pointing up.
 floor_def.shape = edyn::plane_shape{{0, 1, 0}, 0};
 edyn::make_rigidbody(registry, floor_def);
 
@@ -129,7 +130,7 @@ point_constraint.pivot[1] = {0, -0.5, 0};
 // sent to the island worker in the next update.
 ```
 
-Do not create `edyn::contact_constraint`s manually.
+Do not create `edyn::contact_constraint` manually.
 
 # Modifying components
 
@@ -177,7 +178,7 @@ edyn::register_external_components<ext_component>(registry);
 // in an external system function.
 ```
 
-The entities in the island worker's registry do not match up with the entities in the main registry, since in `EnTT` there's no possibility of creating an entity with a specific value. Thus, _entity mapping_ is done, i.e. for every new entity in the main registry, a corresponding new entity is created in the island worker's private registry and bidirectional map is established. For that reason, components that contain `entt::entity` values need to be transformed into island worker's space when imported, and vice-versa. If your external component has an `entt::entity` in it, it is required to provide a template specialization of the `edyn::merge` function in the `edyn` namespace.
+The entities in the island worker's registry do not match up with the entities in the main registry, since in `EnTT` there's no possibility of creating an entity with a specific value. Thus, _entity mapping_ is done, i.e. for every new entity in the main registry, a corresponding new entity is created in the island worker's private registry and a bidirectional map is established. For that reason, components that contain `entt::entity` values need to be transformed into island worker's space when imported, and vice-versa. If your external component has an `entt::entity` in it, it is required to provide a template specialization of the `edyn::merge` function in the `edyn` namespace.
 
 ```cpp
 struct ext_component {
@@ -203,17 +204,24 @@ Now, when components of this type are imported into the island worker's private 
 
 # Collision filtering
 
-Collisions can be filtered using collision groups and masks, which are a pair of 64-bit ints used a bit flags. A high bit in the group signals presence in that group. A high bit in the mask indicates participation in collisions with the group in that bit's position. For example, if one rigid body has a collision group of `1` and another has a collision mask of `~1` (bitwise not) then they will not collide.
+Collisions can be filtered using collision groups and masks, which are a pair of 64-bit unsigned ints used a bit flags. A high bit in the group signals presence in that group. A high bit in the mask indicates participation in collisions with the group in that bit's position. For example, if one rigid body has a collision group of `1` and another has a collision mask of `~1` (bitwise not) then they will not collide.
 
 The collision group and masks can be set in the rigid body definition:
 
 ```cpp
-auto def = edyn::rigidbody_def();
+auto def1 = edyn::rigidbody_def();
 //...
-def.collision_group = 1; // This rigid body is in the first group...
-def.collision_mask = ~2ULL; // ...and it does not collide with rigid bodies in the second group.
+def1.collision_group = 1ULL; // This rigid body is in the first group...
+def1.collision_mask = ~2ULL; // ...and it does not collide with rigid bodies in the second group.
 //...
-edyn::make_rigidbody(registry, def);
+edyn::make_rigidbody(registry, def1);
+// Make a rigid body which does not collide with the one created above.
+auto def2 = edyn::rigidbody_def();
+//...
+def2.collision_group = 2ULL; // This rigid body is in the second group...
+def2.collision_mask = ~1ULL; // ...and it does not collide with rigid bodies in the first group.
+//...
+edyn::make_rigidbody(registry, def2);
 ```
 
 The `edyn::collision_filter` component holds that information, which can be updated at any time.
@@ -240,27 +248,23 @@ registry.on_destroy<edyn::contact_point>().connect<&contact_ended>();
 
 Contact points are not updated in the main registry continuously since that would be wasteful by default. In some cases it's desirable to have information such as the contact position, normal vector and applied normal and friction impulse in every frame, which can be used to play sounds or to drive a particle system, for example. If updated contact information is necessary, set the `continuous_contacts` property to true in the `edyn::rigidbody_def`.
 
-The collision impulse is available in a separate component `edyn::constraint_impulse`. It contains an array with the applied impulse for each _constraint row_. What is a row is beyond the scope of this document but for a contact constraint, the first element is the normal impulse and the second is the friction impulse. As observed earlier, contact points are generated at the end of the step, but contact constraints are not created just yet. That means, when a `edyn::contact_point` construction event is triggered, the `edyn::constraint_impulse` will not be there yet. For that reason, if the collision impulse is needed, listen to construction of `edyn::constraint_impulse` instead.
+The collision impulse is available in a separate component `edyn::constraint_impulse`. It contains an array with the applied impulse for each _constraint row_. What is a row is beyond the scope of this document but for a contact constraint, the first element is the normal impulse and the second is the friction impulse. As observed earlier, contact points are generated at the end of the step, but contact constraints are not created just yet. That means, when a `edyn::contact_point` construction event is triggered, the `edyn::constraint_impulse` will not be there yet. For that reason, if the collision impulse is needed, listen to construction of `edyn::contact_constraint` instead.
 
 ```cpp
 void contact_started(entt::registry &registry, entt::entity entity) {
-    // It could be the impulse of another kind of constraint.
-    if (!registry.has<edyn::contact_constraint>(entity)) {
-        return;
-    }
-
+    // `constraint_impulse` is guaranteed to be available after construction of a `contact_constraint`.
     auto &imp = registry.get<edyn::constraint_impulse>(entity);
     auto normal_impulse = imp.values[0];
     auto friction_impulse = imp.values[1];
     // Do something with the impulses.
 }
 
-registry.on_construct<edyn::constraint_impulse>().connect<&contact_started>();
+registry.on_construct<edyn::contact_constraint>().connect<&contact_started>();
 ```
 
 # Shifting the center of mass
 
-By default, the center of mass is the centroid of a shape. An `edyn::compound_shape` can be used to create a shape with a shifted the center of mass. Simply add the desired shape to the compound with a non-zero position within the compound. The moment of inertia will be calculated using the [parallel axis theorem](https://en.wikipedia.org/wiki/Parallel_axis_theorem) with the provided offset.
+By default, the center of mass is the centroid of a shape. An `edyn::compound_shape` can be used to create a shape with a shifte center of mass. Simply add the desired shape to the compound with a non-zero position within the compound. The moment of inertia will be calculated using the [parallel axis theorem](https://en.wikipedia.org/wiki/Parallel_axis_theorem) with the provided offset.
 
 ```cpp
 auto def = edyn::rigidbody_def();

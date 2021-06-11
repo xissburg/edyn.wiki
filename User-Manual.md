@@ -1,4 +1,4 @@
-This document shows how `Edyn` can be used.
+This document shows how to use `Edyn` in practice.
 
 # Table of Contents
 
@@ -274,4 +274,24 @@ edyn::collide(box, box, ctx, result);
 
 # Ray-casting
 
-`TODO`
+Ray-casting can be done using the `edyn::raycast` function, such as:
+
+```cpp
+// Given points `p0` and `p1` for the ray:
+auto result = edyn::raycast(registry, p0, p1);
+
+if (result.entity != entt::null) {
+    // Calculate point of intersection.
+    auto intersection = edyn::lerp(p0, p1, result.fraction);
+    // Access extra info.
+    if (registry.has<edyn::box_shape>(result.entity)) {
+        // Since the hit entity has a `box_shape`, it means the info is a `box_raycast_info`.
+        auto info = std::get<edyn::box_raycast_info>(result.info_var);
+        // Get the index of the face that was hit...
+        auto face_idx = info.face_index;
+        // ...then do something with it...
+    }
+}
+```
+
+The `result` contains the entity that was hit first by the ray, or it may be `entt::null` if nothing was hit. It also contains the fraction between `p0` and `p1` where the intersection occurs, which allows the intersection point to be calculated using linear interpolation. It also contains the normal vector at the point of intersection and extra info in the `info_var` member. The contents of the variant `info_var` depends on the type of shape that was hit. It is empty for a `edyn::sphere_shape` since there's no extra information for a sphere intersection, or in case a `edyn::polyhedron_shape` is hit, it has a `edyn::polyhedron_raycast_info` which contains the index of the face that was hit.

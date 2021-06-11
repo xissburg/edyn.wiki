@@ -109,6 +109,8 @@ Rigid bodies can be of three types:
 
 Some shapes can only be used with static rigid bodies, i.e. `edyn::plane_shape`, `edyn::mesh_shape` and `edyn::paged_mesh_shape`. There's no moment of inertia calculation for these shapes and there's no collision detection algorithm implemented between them. They also ignore any transforms applied to the rigid body (i.e. `edyn::position` and `edyn::orientation`) for performance and complexity reasons.
 
+Shapes are optional. Rigid bodies without a shape obviously do not take part in collision detection. They can be constrained with other rigid bodies however and can be used as internal components of a machine such as drivetrain components of a vehicle.
+
 # Creating constraints
 
 Constraints can be created between a pair of rigid bodies to tie their motion in some way. Use the `edyn::make_constraint` function to create constraints.
@@ -201,7 +203,22 @@ Now, when components of this type are imported into the island worker's private 
 
 # Collision filtering
 
-`TODO`
+Collisions can be filtered using collision groups and masks, which are a pair of 64-bit ints used a bit flags. A high bit in the group signals presence in that group. A high bit in the mask indicates participation in collisions with the group in that bit's position. For example, if one rigid body has a collision group of `1` and another has a collision mask of `~1` (bitwise not) then they will not collide.
+
+The collision group and masks can be set in the rigid body definition:
+
+```cpp
+auto def = edyn::rigidbody_def();
+//...
+def.collision_group = 1; // This rigid body is in the first group...
+def.collision_mask = ~2ULL; // ...and it does not collide with rigid bodies in the second group.
+//...
+edyn::make_rigidbody(registry, def);
+```
+
+The `edyn::collision_filter` component holds that information, which can be updated at any time.
+
+The collision filtering logic can be overridden by replacing the `should_collide` function, which can be done calling `edyn::set_should_collide`. It takes a registry and two entities as parameters and returns a boolean. If the default behavior is desired as part of the new logic, `edyn::should_collide_default` can be called directly.
 
 # Observing collision events
 

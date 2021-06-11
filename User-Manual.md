@@ -102,6 +102,13 @@ edyn::deinit();
 
 All rigid bodies have the `edyn::position` and `edyn::orientation` components, however these should not be used for rendering or else the result will have noticeable stutter. That is because the simulation always runs in steps of fixed delta time and the data coming from different island workers might not be exactly synchronized to the same point in time. To ameliorate these issues, interpolation/extrapolation is done to align the state of all rigid bodies to the same point in time, and that state is available in the `edyn::present_position` and `edyn::present_orientation` components.
 
+Rigid bodies can be of three types:
+- Dynamic: the default type in a `edyn::rigidbody_def`, represents a rigid body that has procedurally calculated motion.
+- Static: a rigid body which does not move. It has infinite mass and inertia.
+- Kinematic: a rigid body with infinite mass and inertia which can be moved programmatically.
+
+Some shapes can only be used with static rigid bodies, i.e. `edyn::plane_shape`, `edyn::mesh_shape` and `edyn::paged_mesh_shape`. There's no moment of inertia calculation for these shapes and there's no collision detection algorithm implemented between them. They also ignore any transforms applied to the rigid body (i.e. `edyn::position` and `edyn::orientation`) for performance and complexity reasons.
+
 # Creating constraints
 
 Constraints can be created between a pair of rigid bodies to tie their motion in some way. Use the `edyn::make_constraint` function to create constraints.

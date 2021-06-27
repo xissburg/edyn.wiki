@@ -6,7 +6,10 @@ This document shows how to use `Edyn` in practice.
 - [Creating a scene](#creating-a-scene)
 - [Creating constraints](#creating-constraints)
 - [Modifying components](#modifying-components)
-- [External components and systems](#external-components-and-systems)
+- [External elements](#external-elements)
+    - [External systems](#external-systems)
+    - [External components](#external-components)
+    - [External entities](#external-entities)
 - [Collision filtering](#collision-filtering)
 - [Observing collision events](#observing-collision-events)
 - [Shifting the center of mass](#shifting-the-center-of-mass)
@@ -154,7 +157,11 @@ registry.get<edyn::position>(kinematic_entity) = new_pos;
 edyn::refresh<edyn::position>(registry, kinematic_entity);
 ```
 
-# External components and systems
+# External elements
+
+You may want to run logic alongside the physics simulation which happens in background threads. `Edyn` offers facilities which allows custom code to be run in every simulation step.
+
+## External systems
 
 In most cases, running the logic that pertains to dynamic entities in the main thread and pushing changes to their islands is a rather wasteful choice. It also does not operate on the latest data nor it has the chance to run in every step of the simulation since the main thread can be updated at a lower rate than the island worker (e.g. 60 Hz in the main thread vs 120 Hz in the island worker). For that reason, `Edyn` allows external systems to run in the island workers, before and after every step of the simulation. These external systems have access to the worker's private registry and can modify the components directly. 
 
@@ -167,6 +174,7 @@ void update_external_systems(entt::registry &registry) {
 // Assign function to run before every simulation step.
 edyn::set_external_system_pre_step(registry, &update_external_systems);
 ```
+## External components
 
 It may be desirable to have external components be present in the worker's registry as well. Components that are not `Edyn`'s own will not be shared with island workers automatically, since `Edyn` has no knowledge of them and will only share relevant internal components by default. These components can be declared to be shared explicitly.
 
@@ -201,6 +209,10 @@ edyn::register_external_components<ext_component>(registry);
 ```
 
 Now, when components of this type are imported into the island worker's private registry, it will point to the correct entity.
+
+## External entities
+
+It might be necessary to have an entity which is not a rigid body to be present in the island where a rigid body resides so it can be accessed in an external system. That can be achieved by tagging it as an _external entity_ using `edyn::tag_external_entity` and connecting it to a rigid body using a `edyn::null_constraint`. Tagging it as external, causes a node to be inserted into the entity graph for that entity and the null constraint creates an edge in the entity graph connecting the external entity to the rigid body. Now, whenever the rigid body is inserted into a new island, the external entity and its components will follow.
 
 # Collision filtering
 

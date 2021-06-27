@@ -159,7 +159,7 @@ edyn::refresh<edyn::position>(registry, kinematic_entity);
 
 # External elements
 
-You may want to run logic alongside the physics simulation which happens in background threads. `Edyn` offers facilities which allows custom code to be run in every simulation step.
+You may want to run logic alongside the physics simulation which happens in background threads. `Edyn` offers facilities which allow custom code to be run in every simulation step.
 
 ## External systems
 

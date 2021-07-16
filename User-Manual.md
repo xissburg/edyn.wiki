@@ -240,7 +240,7 @@ The `edyn::collision_filter` component holds that information, which can be upda
 
 Collision exclusion lists can be used for fine grained collision filtering. The list of entities a rigid body should not collide with is stored in a `edyn::collision_exclusion` component. Call `edyn::exclude_collision` to add a collision exclusion pair.
 
-The collision filtering logic can be overridden by replacing the `should_collide` function, which can be done calling `edyn::set_should_collide`. It takes a registry and two entities as parameters and returns a boolean. If the default behavior is desired as part of the new logic, `edyn::should_collide_default` can be called directly.
+The collision filtering logic can be overridden by replacing the `should_collide` function, which can be done calling `edyn::set_should_collide`. It takes a const registry and two entities as parameters and returns a boolean. If the default behavior is desired as part of the new logic, `edyn::should_collide_default` can be called directly.
 
 # Observing collision events
 

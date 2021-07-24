@@ -278,22 +278,24 @@ registry.on_construct<edyn::contact_constraint>().connect<&contact_started>();
 
 # Shifting the center of mass
 
-By default, the center of mass is the centroid of a shape. An `edyn::compound_shape` can be used to create a shape with a shifte center of mass. Simply add the desired shape to the compound with a non-zero position within the compound. The moment of inertia will be calculated using the [parallel axis theorem](https://en.wikipedia.org/wiki/Parallel_axis_theorem) with the provided offset.
+By default, the center of mass is the centroid of a shape. The center of mass can be specified in the `edyn::rigidbody_def` and it can also be changed later using `edyn::set_center_of_mass`. The center of mass is specified as `edyn::vector3` which is an offset from the centroid in object space. The moment of inertia about the new center of mass can be calculated using the [parallel axis theorem](https://en.wikipedia.org/wiki/Parallel_axis_theorem) by calling `edyn::shift_moment_of_inertia`.
 
 ```cpp
 auto def = edyn::rigidbody_def();
 def.mass = 100;
-
-auto compound = edyn::compound_shape{};
-// Add a box which is not centered in the compound.
-compound.add_shape(edyn::box_shape{0.2, 0.2, 0.2}, edyn::vector3{0.1, 0.1, 0.1}, edyn::quaternion_identity);
-compound.finish();
-
-def.shape = compound;
-// Calculate inertia of compound using the parallel axis theorem.
+def.shape = edyn::box_shape{0.2, 0.2, 0.2};
+def.center_of_mass = {0.1, 0.1, 0.1};
+// Calculate moment of inertia using the parallel axis theorem.
 def.update_inertia();
-edyn::make_rigidbody(registry, def);
+auto entity = edyn::make_rigidbody(registry, def);
+
+// It can also be changed dynamically later.
+edyn::set_center_of_mass(registry, entity, {0.05, -0.1, 0});
 ```
+
+It is very important to note that `edyn::position` represents the position of the center of mass and `edyn::linvel` represents the velocity of the center of mass. For that reason, whenever the center of mass is changed, those values are updated to reflect the state of the new center of mass. `edyn::get_rigidbody_origin` can be used to get the position of the origin in world space (the origin is always zero in object space).
+
+All constraint pivots are relative to the origin. That includes contact points. Thus it is important to remember to use the position of the rigid body origin when converting these pivots into world space, and not the `edyn::position` (unless the center of mass offset is zero, of course). This makes it possible to change the center of mass dynamically without having to modify the pivots of all constraints that connect to a rigid body.
 
 # Closest point calculation
 

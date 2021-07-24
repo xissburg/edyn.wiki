@@ -76,15 +76,15 @@ edyn::attach(registry);
 // Create floor
 auto floor_def = edyn::rigidbody_def();
 floor_def.kind = edyn::rigidbody_kind::rb_static;
-floor_def.restitution = 1;
-floor_def.friction = 0.5;
+floor_def.material->restitution = 1;
+floor_def.material->friction = 0.5;
 // Plane at the origin with normal pointing up.
 floor_def.shape = edyn::plane_shape{{0, 1, 0}, 0};
 edyn::make_rigidbody(registry, floor_def);
 
 // Create dynamic rigid body.
 auto def = edyn::rigidbody_def();
-def.friction = 0.8;
+def.material->friction = 0.8;
 def.mass = 10;
 def.restitution = 0;
 // Box with 0.2 half-length in all dimensions.
@@ -114,6 +114,8 @@ Rigid bodies can be of three types:
 Some shapes can only be used with static rigid bodies, i.e. `edyn::plane_shape`, `edyn::mesh_shape` and `edyn::paged_mesh_shape`. There's no moment of inertia calculation for these shapes and there's no collision detection algorithm implemented between them. They also ignore any transforms applied to the rigid body (i.e. `edyn::position` and `edyn::orientation`) for performance and complexity reasons.
 
 Shapes are optional. Rigid bodies without a shape obviously do not take part in collision detection. They can be constrained with other rigid bodies however and can be used as internal components of a machine such as drivetrain components of a vehicle.
+
+The material is optional. It is non-empty by default. If reset (i.e. `def.material.reset()`), the rigid body will not respond to collisions, i.e. collisions will be detected and contact points will be generated but no `edyn::contact_constraint` will be created. These kinds of bodies are known as _sensors_ because they can be used with [collision events](#observing-collision-events) to detect when another body enters a certain volume in the world.
 
 # Creating constraints
 

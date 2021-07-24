@@ -293,7 +293,7 @@ auto entity = edyn::make_rigidbody(registry, def);
 edyn::set_center_of_mass(registry, entity, {0.05, -0.1, 0});
 ```
 
-It is very important to note that `edyn::position` represents the position of the center of mass and `edyn::linvel` represents the velocity of the center of mass. For that reason, whenever the center of mass is changed, those values are updated to reflect the state of the new center of mass. `edyn::get_rigidbody_origin` can be used to get the position of the origin in world space (the origin is always zero in object space).
+It is very important to note that `edyn::position` represents the position of the center of mass and `edyn::linvel` represents the velocity of the center of mass. For that reason, whenever the center of mass is changed, those values are updated to reflect the state at the new center of mass. `edyn::get_rigidbody_origin` can be used to get the position of the origin in world space (the origin is always zero in object space).
 
 All constraint pivots are relative to the origin. That includes contact points. Thus it is important to remember to use the position of the rigid body origin when converting these pivots into world space, and not the `edyn::position` (unless the center of mass offset is zero, of course). This makes it possible to change the center of mass dynamically without having to modify the pivots of all constraints that connect to a rigid body.
 

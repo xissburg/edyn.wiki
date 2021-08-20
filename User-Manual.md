@@ -12,6 +12,7 @@ This document shows how to use `Edyn` in practice.
     - [External entities](#external-entities)
 - [Collision filtering](#collision-filtering)
 - [Observing collision events](#observing-collision-events)
+- [Restitution](#restitution)
 - [Shifting the center of mass](#shifting-the-center-of-mass)
 - [Closest point calculation](#closest-point-calculation)
 - [Ray-casting](#ray-casting)
@@ -277,6 +278,10 @@ void contact_started(entt::registry &registry, entt::entity entity) {
 
 registry.on_construct<edyn::contact_constraint>().connect<&contact_started>();
 ```
+
+# Restitution
+
+The coefficient of restitution represents the elasticity or bounciness of a rigid body. [TODO]
 
 # Shifting the center of mass
 

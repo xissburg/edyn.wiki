@@ -280,7 +280,11 @@ void contact_started(entt::registry &registry, entt::entity entity) {
     auto &cp = registry.get<edyn::contact_point>(entity);
     edyn::vector3 tangent[2];
     edyn::plane_space(cp.normal, tangent[0], tangent[1]);
-    // Do something with the impulses.
+    // Since the friction impulses are the components of two orthogonal directions,
+    // the total friction impulse magnitude is the length of a 2D vector with the
+    // impulses as coordinates.
+    auto total_friction_impulse = edyn::length(edyn::vector2{friction_impulse0, friction_impulse1});
+    // Do something with the impulses...
 }
 
 registry.on_construct<edyn::contact_constraint>().connect<&contact_started>();

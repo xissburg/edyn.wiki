@@ -265,14 +265,21 @@ registry.on_destroy<edyn::contact_point>().connect<&contact_ended>();
 
 Contact points are not updated in the main registry continuously since that would be wasteful by default. In some cases it's desirable to have information such as the contact position, normal vector and applied normal and friction impulse in every frame, which can be used to play sounds or to drive a particle system, for example. If updated contact information is necessary, set the `continuous_contacts` property to true in the `edyn::rigidbody_def`.
 
-The collision impulse is available in a separate component `edyn::constraint_impulse`. It contains an array with the applied impulse for each _constraint row_. What is a row is beyond the scope of this document but for a contact constraint, the first element is the normal impulse and the second is the friction impulse. As observed earlier, contact points are generated at the end of the step, but contact constraints are not created just yet. That means, when a `edyn::contact_point` construction event is triggered, the `edyn::constraint_impulse` will not be there yet. For that reason, if the collision impulse is needed, listen to construction of `edyn::contact_constraint` instead.
+The collision impulse is available in a separate component `edyn::constraint_impulse`. It contains an array with the applied impulse for each _constraint row_. What is a row is beyond the scope of this document but for a contact constraint, the first element is the normal impulse and the second and third holds the friction impulse in two orthogonal directions tangent to the surface. As observed earlier, contact points are generated at the end of the step, but contact constraints are not created just yet. That means, when a `edyn::contact_point` construction event is triggered, the `edyn::constraint_impulse` will not be there yet. For that reason, if the collision impulse is needed, listen to construction of `edyn::contact_constraint` instead.
+
+Two constraints are used to produce friction, each applying impulses in two orthogonal directions tangent to the surface, thus both being orthogonal to the contact normal as well. These directions are not cached but since they're calculated using `edyn::plane_space`, they can be obtained using the same function and passing the contact normal as argument.
 
 ```cpp
 void contact_started(entt::registry &registry, entt::entity entity) {
     // `constraint_impulse` is guaranteed to be available after construction of a `contact_constraint`.
     auto &imp = registry.get<edyn::constraint_impulse>(entity);
     auto normal_impulse = imp.values[0];
-    auto friction_impulse = imp.values[1];
+    auto friction_impulse0 = imp.values[1];
+    auto friction_impulse1 = imp.values[2];
+    // Obtain friction directions.
+    auto &cp = registry.get<edyn::contact_point>(entity);
+    edyn::vector3 tangent[2];
+    edyn::plane_space(cp.normal, tangent[0], tangent[1]);
     // Do something with the impulses.
 }
 

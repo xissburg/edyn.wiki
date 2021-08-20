@@ -12,7 +12,8 @@ This document shows how to use `Edyn` in practice.
     - [External entities](#external-entities)
 - [Collision filtering](#collision-filtering)
 - [Observing collision events](#observing-collision-events)
-- [Restitution](#restitution)
+- [Materials](#materials)
+    - [Restitution](#restitution)
 - [Shifting the center of mass](#shifting-the-center-of-mass)
 - [Closest point calculation](#closest-point-calculation)
 - [Ray-casting](#ray-casting)
@@ -290,7 +291,27 @@ void contact_started(entt::registry &registry, entt::entity entity) {
 registry.on_construct<edyn::contact_constraint>().connect<&contact_started>();
 ```
 
-# Restitution
+# Materials
+
+The rigid body's material hold surface properties such as friction and restitution. Individual base properties are assigned to the material of each rigid body and when they collide, these properties must be combined into one for the collision response. Default functions exist for the combination of these values in [material_mixing.hpp](https://github.com/xissburg/edyn/blob/master/include/edyn/dynamics/material_mixing.hpp) but it might be desirable to provide specific values for certain pairs of materials. A numerical id can be assigned to materials and then their combined properties can be specified via `edyn::insert_material_mixing`, which takes as arguments a pair of material ids and the desired material properties for that combination. When two bodies collide, the combined material properties will be used, otherwise the base property values will be mixed according to the default mixing functions.
+
+```cpp
+// Specifying material properties for a pair of materials.
+auto ball_mat_id = 0;
+auto table_mat_id = 1;
+// Material for ball-ball collision.
+auto ball_ball_mat = edyn::material_base{};
+ball_ball_mat.friction = 0.05;
+ball_ball_mat.restitution = 0.95;
+edyn::insert_material_mixing(registry, ball_mat_id, ball_mat_id, ball_ball_mat);
+// Material for ball-table collision.
+auto table_ball_mat = edyn::material_base{};
+table_ball_mat.friction = 0.2;
+table_ball_mat.restitution = 0.5;
+edyn::insert_material_mixing(registry, ball_mat_id, table_mat_id, table_ball_mat);
+```
+
+## Restitution
 
 The coefficient of restitution represents the elasticity or bounciness of a rigid body. [TODO]
 

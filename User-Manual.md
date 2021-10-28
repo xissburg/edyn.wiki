@@ -366,6 +366,8 @@ edyn::collide(box, box, ctx, result);
 // `result` now contains the closest points.
 ```
 
+Each point in the result, which is of type `edyn::collision_result::collision_point`, contains the closest points in object space (`pivotA` and `pivotB`) the contact normal and the signed distance. It may also contain the closest features (`featureA` and `featureB`). The feature will not be present for shapes which don't have any (such as sphere and plane) and for shapes where it would require extra calculations to obtain them (such as polyhedron shape).
+
 # Ray-casting
 
 Ray-casting can be done using the `edyn::raycast` function, such as:

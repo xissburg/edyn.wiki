@@ -373,7 +373,7 @@ edyn::collide(box, box, ctx, result);
 // `result` now contains the closest points.
 ```
 
-Each point in the result, which is of type `edyn::collision_result::collision_point`, contains the closest points in object space (`pivotA` and `pivotB`) the contact normal and the signed distance. It may also contain the closest features (`featureA` and `featureB`). The feature will not be present for shapes which don't have any (such as sphere and plane) and for shapes where it would require extra calculations to obtain them (such as polyhedron shape).
+Each point in the result, which is of type `edyn::collision_result::collision_point`, contains the closest points in object space (`pivotA` and `pivotB`) the contact normal and the signed distance. It may also contain the closest features (`featureA` and `featureB`). The feature will not be present for shapes which don't have any (such as sphere and plane) and for shapes where it would require extra calculations to obtain them (such as polyhedron shape). Since the closest features are not necessary for the physics engine to function in most cases, it has been chosen to only provide them if they're already available as a result of the closest point calculation. The only exception where they are needed in the physics engine, is when [per-vertex materials](#per-vertex-material-properties) are being used in a triangle mesh, where it needs to know which triangle is involved in the collision in order to interpolate the values at the vertices.
 
 # Ray-casting
 

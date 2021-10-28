@@ -15,6 +15,7 @@ This document shows how to use `Edyn` in practice.
 - [Materials](#materials)
     - [Friction](#friction)
     - [Restitution](#restitution)
+    - [Per-vertex material properties](#per-vertex-material-properties)
 - [Shifting the center of mass](#shifting-the-center-of-mass)
 - [Closest point calculation](#closest-point-calculation)
 - [Ray-casting](#ray-casting)
@@ -325,6 +326,12 @@ Spinning friction applies torque along the contact normal. Its impulse is found 
 The coefficient of restitution represents the elasticity or bounciness of a rigid body. To properly propagate the shock of a collision on a chain of connected rigid bodies with non-zero restitution, `Edyn` employs a _restitution solver_ which runs before the constraint solver. The restitution solver solves small groups of contact constraints in isolation over a few iterations until the normal relative velocity of all contact points is positive, i.e. they're separating (within a threshold). 
 
 The number of iterations can be set via `edyn::set_solver_restitution_iterations` and `edyn::set_solver_individual_restitution_iterations`, where the latter represents the number of iterations used when solving each subgroup of constraints. If the number of iterations is set to zero, the restitution solver is deactivated. Restitution will still work in this case, though in limited fashion, where only the contacts with non-zero restitution which have an initial penetration velocity will actually be treated as having non-zero restitution and existing contacts which have zero normal relative velocity will be treated as if their restitution was zero, which is a limitation of the sequential impulses constraint solver which is solved by the restitution solver. The restitution solver can be quite expensive to run so you might want to deactivate it if you don't need this effect.
+
+## Per-vertex material properties
+
+It is possible to have per-vertex friction and restitution coefficients in triangle meshes (`edyn::mesh_shape` and `edyn::paged_mesh_shape`). For `edyn::mesh_shape`, the functions `edyn::triangle_mesh::insert_friction_coefficients` and ``edyn::triangle_mesh::insert_restitution_coefficients` can be used to assign the coefficients to the triangle mesh. The function `edyn::load_tri_mesh_from_obj` can load vertex colors which can be passed to `edyn::create_paged_triangle_mesh` which will assign the material properties from the vertex colors when creating the `edyn::paged_triangle_mesh`.
+
+The material properties are interpolated among the vertices of the triangle which contains the contact point and then mixed with the material of the dynamic rigid body. Note that a material mixing pair will override the per-vertex material.
 
 # Shifting the center of mass
 

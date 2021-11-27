@@ -95,7 +95,14 @@ def.restitution = 0;
 def.shape = edyn::box_shape{0.2, 0.2, 0.2};
 // Set moment of inertia from mass and shape assigned previously.
 def.update_inertia();
-edyn::make_rigidbody(registry, def);
+auto entity = edyn::make_rigidbody(registry, def);
+// Extra components of your own can be assigned to the returned entity.
+// An existing entity can be passed to `edyn::make_rigidbody` as well, such as:
+// ```
+// auto entity = registry.create();
+// edyn::make_rigidbody(entity, registry, def);
+// ```
+
 
 // Main loop.
 while (true) {

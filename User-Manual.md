@@ -110,6 +110,8 @@ edyn::deinit();
 
 All rigid bodies have the `edyn::position` and `edyn::orientation` components, however these should not be used for rendering or else the result will have noticeable stutter. That is because the simulation always runs in steps of fixed delta time and the data coming from different island workers might not be exactly synchronized to the same point in time. To ameliorate these issues, interpolation/extrapolation is done to align the state of all rigid bodies to the same point in time, and that state is available in the `edyn::present_position` and `edyn::present_orientation` components.
 
+The `edyn::orientation` and `edyn::present_orientation` components are derived from `edyn::quaternion`. It's important to note that the elements of `edyn::quaternion` are ordered as `x y z w`, which could be different of the graphics engine you might be interfacing with. Some engines use the `w x y z` order, thus be careful to not get these mixed up.
+
 Rigid bodies can be of three types:
 - Dynamic: the default type in a `edyn::rigidbody_def`, represents a rigid body that has procedurally calculated motion.
 - Static: a rigid body which does not move. It has infinite mass and inertia.

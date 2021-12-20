@@ -393,7 +393,7 @@ if (result.entity != entt::null) {
     // Calculate point of intersection.
     auto intersection = edyn::lerp(p0, p1, result.fraction);
     // Access extra info.
-    if (registry.has<edyn::box_shape>(result.entity)) {
+    if (registry.any_of<edyn::box_shape>(result.entity)) {
         // Since the hit entity has a `box_shape`, it means the info is a `box_raycast_info`.
         auto info = std::get<edyn::box_raycast_info>(result.info_var);
         // Get the index of the face that was hit...

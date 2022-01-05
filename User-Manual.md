@@ -31,15 +31,13 @@ It operates in conjunction with an `entt::registry` which makes it ideal for any
 The physics simulation step happens in each island worker independently. This is the order of major updates:
 
 1. Process messages and island deltas, thus synchronizing state with the main registry, which might create new entities in the local registry.
-2. Detect collision for new contact manifolds that have been imported from the main registry.
-3. Create contact constraints for new contact points. This includes new points generated in the collision detection of imported contact manifolds and contact points that were created in the previous physics step.
+2. Run broad-phase collision detection. Contact manifolds are created and destroyed in this step.
+3. Run narrow-phase collision detection. Closest point calculations are performed and contact points are created. 
 4. Apply external forces such as gravity.
 5. Solve constraints.
 6. Apply constraint impulses.
 7. Integrate velocities to obtain new positions and orientations.
-8. Now that rigid bodies have moved, run the broad-phase collision detection to create/destroy collision pairs (i.e. new contact manifolds).
-9. Perform narrow-phase collision detection to generate new contact points. Contact constraints are not created yet.
-10. Send island delta to coordinator.
+8. Send island delta to coordinator.
 
 The main features include:
 
@@ -256,37 +254,52 @@ The collision filtering logic can be overridden by replacing the `should_collide
 
 # Observing collision events
 
-Collision events can be observed using `EnTT`'s signals, such as:
+Collision events can be observed using the following sinks:
+
+- `edyn::on_contact_started`: Triggered when a contact starts, i.e. when the first contact point is added to a manifold.
+- `edyn::on_contact_ended`: Triggered when a contact ends, i.e. when the number of points in a manifold goes to zero.
+- `edyn::on_contact_point_created`: Triggered when a contact point is created. The signal emits the manifold entity and the contact point id in that manifold.
+- `edyn::on_contact_point_destroyed`: Triggered when a contact point is destroyed. The signal emits the manifold entity and the contact point id in that manifold.
+
+An example:
 
 ```cpp
 void contact_started(entt::registry &registry, entt::entity entity) {
-    auto &cp = registry.get<edyn::contact_point>(entity);
-    // Do something with contact point.
+    auto &manifold = registry.get<edyn::contact_manifold>(entity);
+    float normal_impulse = 0;
+
+    for (unsigned i = 0; i < manifold.num_points; ++i) {
+        auto &cp = manifold.point[manifold.ids[i]];
+        normal_impulse += cp.normal_impulse + cp.normal_restitution_impulse;
+    }
+
+    // Do something with `normal_impulse`, e.g. play sound.
 }
 
-void contact_ended(entt::registry &registry, entt::entity entity) {
-    // Contact was destroyed.
-}
+/// ...
 
-registry.on_construct<edyn::contact_point>().connect<&contact_started>();
-registry.on_destroy<edyn::contact_point>().connect<&contact_ended>();
+// Pass `registry` to the call to `connect` so it will be stored and passed as
+// a context variable in the invocation to `contact_started`. 
+// See [EnTT Signals](https://github.com/skypjack/entt/wiki/Crash-Course:-events,-signals-and-everything-in-between#signals) for details.
+edyn::on_contact_started(registry).connect<&contact_started>(registry);
 ```
 
-Contact points are not updated in the main registry continuously since that would be wasteful by default. In some cases it's desirable to have information such as the contact position, normal vector and applied normal and friction impulse in every frame, which can be used to play sounds or to drive a particle system, for example. If updated contact information is necessary, set the `continuous_contacts` property to true in the `edyn::rigidbody_def`.
+The `contact_manifold` uses a list of indices in the `ids` array to the indices of active contact points in the `points` array. That keeps contact points in a stable location in the array and allows them to be referred to by a stable id/index. That is also used as a small optimization so contact points don't have to be moved within the array on deletion (which is done by swapping with the last element in the `ids` array) which would be a little more expensive since `edyn::contact_point` is a rather big struct.
 
-The collision impulse is available in a separate component `edyn::constraint_impulse`. It contains an array with the applied impulse for each _constraint row_. What is a row is beyond the scope of this document but for a contact constraint, the first element is the normal impulse and the second and third holds the friction impulse in two orthogonal directions tangent to the surface. As observed earlier, contact points are generated at the end of the step, but contact constraints are not created just yet. That means, when a `edyn::contact_point` construction event is triggered, the `edyn::constraint_impulse` will not be there yet. For that reason, if the collision impulse is needed, listen to construction of `edyn::contact_constraint` instead.
+The normal and friction impulses generated by collisions with restitution are stored separately in `edyn::contact_point::normal_restitution_impulse` and `edyn::contact_point::friction_restitution_impulse` if the number of restitution iterations is non-zero (i.e. the restitution solver is being used) because because if mixed with `normal_impulse` and `friction_impulse` the constraint solver will remove some of the propagated shock and the results will not be correct. Add them up to get the full normal and friction impulses.
+
+Contact points are not updated in the main registry continuously since that would be wasteful by default. In some cases it's desirable to have information such as the contact position, normal vector and applied normal and friction impulse in every frame, which can be used to play sounds or to drive a particle system, for example. If updated contact information is necessary, set the `continuous_contacts` property to true in the `edyn::rigidbody_def`.
 
 Two constraints are used to produce friction, each applying impulses in two orthogonal directions tangent to the surface, thus both being orthogonal to the contact normal as well. These directions are not cached but since they're calculated using `edyn::plane_space`, they can be obtained using the same function and passing the contact normal as argument.
 
 ```cpp
 void contact_started(entt::registry &registry, entt::entity entity) {
-    // `constraint_impulse` is guaranteed to be available after construction of a `contact_constraint`.
-    auto &imp = registry.get<edyn::constraint_impulse>(entity);
-    auto normal_impulse = imp.values[0];
-    auto friction_impulse0 = imp.values[1];
-    auto friction_impulse1 = imp.values[2];
+    // Assume there is at least one contact point.
+    auto &cp = manifold.point[manifold.ids[0]];
+    auto normal_impulse = cp.normal_impulse;
+    auto friction_impulse0 = cp.friction_impulse[0];
+    auto friction_impulse1 = cp.friction_impulse[1];
     // Obtain friction directions.
-    auto &cp = registry.get<edyn::contact_point>(entity);
     edyn::vector3 tangent[2];
     edyn::plane_space(cp.normal, tangent[0], tangent[1]);
     // Since the friction impulses are the components of two orthogonal directions,
@@ -296,7 +309,7 @@ void contact_started(entt::registry &registry, entt::entity entity) {
     // Do something with the impulses...
 }
 
-registry.on_construct<edyn::contact_constraint>().connect<&contact_started>();
+edyn::on_contact_started(registry).connect<&contact_started>();
 ```
 
 # Materials

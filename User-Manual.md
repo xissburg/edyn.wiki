@@ -123,7 +123,29 @@ point_constraint.pivot[1] = {0, -0.5, 0};
 // sent to the island worker in the next update.
 ```
 
-Do not create `edyn::contact_constraint` manually.
+Do not create `edyn::contact_constraint` manually, since that is done in the broad-phase collision detection when the AABB of a pair of rigid bodies intersect.
+
+## Point constraint
+
+The `edyn::point_constraint` constrains a point in one rigid body to another point in another rigid body, i.e. it applies impulses to keep both points at the same location in space. It is also known as a _point-to-point_ constraint, or a _ball joint_.
+
+The pivot points must be assigned to the `edyn::point_constraint::pivot` array, in the object space of the respective rigid body. 
+
+If `edyn::point_constraint::friction_torque` is non zero, a torque will be applied against the angular velocity of the rigid bodies which will slow them down, preventing them from swinging forever.
+
+## Hinge constraint 
+
+The `edyn::hinge_constraint` constrains a pair of rigid bodies to have a pivot point match in space and only allows rotation to happen along a specified axis. It can be used to simulate doors, wheel bearings, elbows, knees, etc.
+
+The `edyn::hinge_constraint::pivot` array contains the pivot points in the object space of the respective rigid body. That is the location the hinge axis passes through. 
+
+The `edyn::hinge_constraint::frame` property holds an orthonormal basis in the object space of each respective rigid body which represents the orientation of the hinge axis. The first axis in the basis (i.e. the first column in the 3x3 matrix) is the hinge axis. The other two are used to calculate the relative rotation about the hinge axis, which is necessary when using angular limits. The function `edyn::hinge_constraint::set_axes` provides a quick and simple way to assign the hinge axis. 
+
+The `edyn::hinge_constraint::angle_min` and `edyn::hinge_constraint::angle_max` hold the angular limits. `angle_min` must be smaller than `angle_max` and `angle_min` must be in `[-π, π]` (this is currently a limitation which will not allow limits beyond this range). The angle between the second or third basis vector of the frames is used to determine the limits. That means you need to know in which direction these basis vectors point towards in order to determine what the limits should be, and you might have to make them point at a specific direction to get the limits you want due to the range limitation of the min and max angles.
+
+The `edyn::hinge_constraint::limit_restitution` is a restitution coefficient to be used when the limit constraint is activated. When non-zero and the hinge reaches its limit, the rigid bodies will bounce. Must be in `[0, 1]`.
+
+If `edyn::hinge_constraint::friction_torque` is non zero, a torque will be applied along the hinge axis which will slow down the relative angular velocity of the rigid bodies.
 
 # Modifying components
 

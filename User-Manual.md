@@ -1,25 +1,5 @@
 This document shows how to use `Edyn` in practice.
 
-# Table of Contents
-
-- [Introduction](#introduction)
-- [Creating a scene](#creating-a-scene)
-- [Creating constraints](#creating-constraints)
-- [Modifying components](#modifying-components)
-- [External elements](#external-elements)
-    - [External systems](#external-systems)
-    - [External components](#external-components)
-    - [External entities](#external-entities)
-- [Collision filtering](#collision-filtering)
-- [Observing collision events](#observing-collision-events)
-- [Materials](#materials)
-    - [Friction](#friction)
-    - [Restitution](#restitution)
-    - [Per-vertex material properties](#per-vertex-material-properties)
-- [Shifting the center of mass](#shifting-the-center-of-mass)
-- [Closest point calculation](#closest-point-calculation)
-- [Ray-casting](#ray-casting)
-
 # Introduction
 
 `Edyn` is a real-time physics simulation engine focused on constrained rigid body simulation. On top of that, it seeks to have the capacity to simulate very large worlds leveraging multithreading and distributed simulation.

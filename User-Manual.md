@@ -279,8 +279,8 @@ void contact_started(entt::registry &registry, entt::entity entity) {
 /// ...
 
 // Pass `registry` to the call to `connect` so it will be stored and passed as
-// a context variable in the invocation to `contact_started`. 
-// See [EnTT Signals](https://github.com/skypjack/entt/wiki/Crash-Course:-events,-signals-and-everything-in-between#signals) for details.
+// a context variable in the invocation to `contact_started`. See EnTT documentation
+// on signals for details.
 edyn::on_contact_started(registry).connect<&contact_started>(registry);
 ```
 

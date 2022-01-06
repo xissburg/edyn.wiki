@@ -309,7 +309,7 @@ void contact_started(entt::registry &registry, entt::entity entity) {
     // Do something with the impulses...
 }
 
-edyn::on_contact_started(registry).connect<&contact_started>();
+edyn::on_contact_started(registry).connect<&contact_started>(registry);
 ```
 
 # Materials

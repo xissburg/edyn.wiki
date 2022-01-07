@@ -334,6 +334,16 @@ auto table_ball_mat = edyn::material_base{};
 table_ball_mat.friction = 0.2;
 table_ball_mat.restitution = 0.5;
 edyn::insert_material_mixing(registry, ball_mat_id, table_mat_id, table_ball_mat);
+
+// Then, assign the material id in the rigidbody def.
+auto table_def = edyn::rigidbody_def();
+table_def.material->id = table_mat_id;
+// Assign properties to be mixed with other materials for which there isn't an
+// entry in the material mixing table.
+table_def.material->restitution = 0.5;
+table_def.material->friction = 0.2;
+// ...
+edyn::make_rigidbody(*m_registry, table_def);
 ```
 
 ## Friction

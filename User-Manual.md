@@ -343,7 +343,7 @@ table_def.material->id = table_mat_id;
 table_def.material->restitution = 0.5;
 table_def.material->friction = 0.2;
 // ...
-edyn::make_rigidbody(*m_registry, table_def);
+edyn::make_rigidbody(registry, table_def);
 ```
 
 ## Friction

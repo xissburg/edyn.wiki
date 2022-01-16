@@ -431,3 +431,9 @@ if (result.entity != entt::null) {
 ```
 
 The `result` contains the entity that was hit first by the ray, or it may be `entt::null` if nothing was hit. It also contains the fraction between `p0` and `p1` where the intersection occurs, which allows the intersection point to be calculated using linear interpolation. It also contains the normal vector at the point of intersection and extra info in the `info_var` member. The contents of the variant `info_var` depends on the type of shape that was hit. It is empty for a `edyn::sphere_shape` since there's no extra information for a sphere intersection, or in case a `edyn::polyhedron_shape` is hit, it has a `edyn::polyhedron_raycast_info` which contains the index of the face that was hit.
+
+# Angles
+
+All angles in `Edyn` are specified in radians. The utility functions [`edyn::to_radians`](https://github.com/xissburg/edyn/blob/046c81838a6df554df70d73ec9e3b4756d01bf07/include/edyn/math/math.hpp#L21) and [`edyn::to_degrees`](https://github.com/xissburg/edyn/blob/046c81838a6df554df70d73ec9e3b4756d01bf07/include/edyn/math/math.hpp#L14) can be used to convert between radians and degrees and vice-versa.
+
+Torque is specified in `Nm/rad`, which is a practical unit for the engine internals due to radians being used everywhere, but it is not an intuitive unit of measurement. The `edyn::to_Nm_per_radian` will convert from `Nm/rad` to `Nm/degree`.

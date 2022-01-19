@@ -141,11 +141,17 @@ The `edyn::hinge_constraint::pivot` array contains the pivot points in the objec
 
 The `edyn::hinge_constraint::frame` property holds an orthonormal basis in the object space of each respective rigid body which represents the orientation of the hinge axis. The first axis in the basis (i.e. the first column in the 3x3 matrix) is the hinge axis. The other two are used to calculate the relative rotation about the hinge axis, which is necessary when using angular limits. The function `edyn::hinge_constraint::set_axes` provides a quick and simple way to assign the hinge axis. 
 
-The `edyn::hinge_constraint::angle_min` and `edyn::hinge_constraint::angle_max` hold the angular limits. `angle_min` must be smaller than `angle_max` and `angle_min` must be in `[-π, π]` (this is currently a limitation which will not allow limits beyond this range). The angle between the second or third basis vector of the frames is used to determine the limits. That means you need to know in which direction these basis vectors point towards in order to determine what the limits should be, and you might have to make them point at a specific direction to get the limits you want due to the range limitation of the min and max angles.
+The `edyn::hinge_constraint::angle_min` and `edyn::hinge_constraint::angle_max` hold the angular limits, where `angle_min` must be smaller than `angle_max`. The angle between the second or third basis vector of the frames is used to determine the limits. That means you need to know in which direction these basis vectors point towards in order to determine what the limits should be.
 
 The `edyn::hinge_constraint::limit_restitution` is a restitution coefficient to be used when the limit constraint is activated. When non-zero and the hinge reaches its limit, the rigid bodies will bounce. Must be in `[0, 1]`.
 
 If `edyn::hinge_constraint::friction_torque` is non zero, a torque will be applied along the hinge axis which will slow down the relative angular velocity of the rigid bodies.
+
+Damping can be used as a form of speed-dependent friction. The edyn::hinge_constraint::damping` variable holds the hinge damping in `Nm/(rad/s)`, i.e. torque applied per unit of angular velocity along the hinge axis.
+
+Bump stops can be used to make the limits feel smoother, as if there was a piece of rubber at the limit to make it less harsh. When the distance between the angle and the limit gets below `edyn::hinge_constraint::bump_stop_angle`, the bump top spring becomes effective with stiffness given by `edyn::hinge_constraint::bump_stop_stiffness` in `Nm/rad`.
+
+Hinges can be configured to have a preferred resting angle, which simulates the presence of a spring which forces the hinge to maintain a certain relative angle, within the limits of its strength. The `edyn::hinge_constraint::rest_angle` holds the relative angle and `edyn::hinge_constraint::stiffness` holds the spring stiffness in `Nm/rad`.
 
 # Modifying components
 

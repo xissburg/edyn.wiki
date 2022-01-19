@@ -443,3 +443,22 @@ The `result` contains the entity that was hit first by the ray, or it may be `en
 All angles in `Edyn` are specified in radians. The utility functions [`edyn::to_radians`](https://github.com/xissburg/edyn/blob/046c81838a6df554df70d73ec9e3b4756d01bf07/include/edyn/math/math.hpp#L21) and [`edyn::to_degrees`](https://github.com/xissburg/edyn/blob/046c81838a6df554df70d73ec9e3b4756d01bf07/include/edyn/math/math.hpp#L14) can be used to convert between radians and degrees and vice-versa.
 
 Torque is specified in `Nm/rad`, which is a practical unit for the engine internals due to radians being used everywhere, but it is not an intuitive unit of measurement. The `edyn::to_Nm_per_radian` will convert from `Nm/rad` to `Nm/degree`.
+
+# Rag dolls
+
+Rag dolls can be created with a set of rigid bodies constrained by hinge, CV-joint and cone constraints. Knees and elbows can be modeled with a hinge, while shoulders, wrists, hips, spine, neck and ankles need a CV-joint and a cone constraint. Each rigid body and constraint must be carefully measured and positioned and constraint limits must be set, which makes assembling rag dolls quite complicated. `Edyn` offers a rag doll construction utility which can make generic rag dolls with few parameters.
+
+```cpp
+auto rag_def = edyn::ragdoll_simple_def{};
+rag_def.height = 1.8;
+rag_def.weight = 82;
+rag_def.position = {2, 3, -1};
+rag_def.orientation = edyn::quaternion_axis_angle({0, 0, 1}, edyn::to_radians(26));
+rag_def.friction = 0.6;
+rag_def.restitution = 0.2;
+auto entities = edyn::make_ragdoll(registry, rag_def);
+```
+
+The returned `edyn::ragdoll_entities` contains the entities for all rigid bodies and constraints that have been created for the rag doll, thus allowing extra fine tuning of constraint limits for example.
+
+The complexity of a rag doll can lead to unstable simulations at the default simulation rate of 60 steps per second. It might be necessary to increase it by using a lower fixed delta time such as 4 or 8 milliseconds, which can be set via `edyn::set_fixed_dt`.

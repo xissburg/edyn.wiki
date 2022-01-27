@@ -475,6 +475,8 @@ rag_def.restitution = 0.2;
 auto entities = edyn::make_ragdoll(registry, rag_def);
 ```
 
-The returned `edyn::ragdoll_entities` contains the entities for all rigid bodies and constraints that have been created for the rag doll, thus allowing extra fine tuning of constraint limits for example.
+The returned `edyn::ragdoll_entities` contains the entities for all rigid bodies and constraints that have been created for the rag doll, thus allowing extra fine tuning of constraint limits for example. The transform of these rigid bodies can be used to drive the bones of a skinned mesh. It's important that the pivots and lengths of the bones match that of the rigid bodies, which means that it's going to be necessary to manually input sizes in a `edyn::ragdoll_def` (e.g. `edyn::ragdoll_def::arm_upper_size::x` for the upper arm length). To make it more approachable, a full rag doll definition can be created from a simple using `edyn::make_ragdoll_def_from_simple` and then the values can be edited.
+
+The `edyn::ragdoll_entities` contains separate entities for several body parts. Notable ones are the shoulder and the arm twist entities. A separate rigid body is created for the shoulder, which simulates movement of the scapula and collar bone. It is an _amorphous_ rigid body (i.e. it doesn't have a shape). It is connected to the upper torso and the upper arm connects to it. The arm twist rigid body is also amorphous and it simulates twisting of the forearm. It is connected via a hinge to the lower arm body and the hand connects to it.
 
 The complexity of a rag doll can lead to unstable simulations at the default simulation rate of 60 steps per second. It might be necessary to increase it by using a lower fixed delta time such as 4 or 8 milliseconds, which can be set via `edyn::set_fixed_dt`.

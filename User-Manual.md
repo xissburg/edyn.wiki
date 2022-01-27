@@ -368,7 +368,11 @@ The number of iterations can be set via `edyn::set_solver_restitution_iterations
 
 ## Per-vertex material properties
 
-It is possible to have per-vertex friction and restitution coefficients in triangle meshes (`edyn::mesh_shape` and `edyn::paged_mesh_shape`). For `edyn::mesh_shape`, the functions `edyn::triangle_mesh::insert_friction_coefficients` and `edyn::triangle_mesh::insert_restitution_coefficients` can be used to assign the coefficients to the triangle mesh. The function `edyn::load_tri_mesh_from_obj` can load vertex colors which can be passed to `edyn::create_paged_triangle_mesh` which will assign the material properties from the vertex colors when creating the `edyn::paged_triangle_mesh`.
+It is possible to have per-vertex friction and restitution coefficients in triangle meshes (`edyn::mesh_shape` and `edyn::paged_mesh_shape`). For `edyn::mesh_shape`, the functions `edyn::triangle_mesh::insert_friction_coefficients` and `edyn::triangle_mesh::insert_restitution_coefficients` can be used to assign the coefficients to the triangle mesh. 
+
+The function `edyn::load_tri_mesh_from_obj` can load vertex colors which can be passed to `edyn::create_paged_triangle_mesh` which will assign the material properties from the vertex colors when creating the `edyn::paged_triangle_mesh`. The red color is interpreted as friction, the green color as restitution. The vertex colors can be separated and passed to `edyn::triangle_mesh::insert_friction_coefficients` and `edyn::triangle_mesh::insert_restitution_coefficients` ([see example](https://github.com/xissburg/edyn-testbed/blob/master/src/per_vertex_materials.cpp)).
+
+Note that the `.obj` file format does not officially support vertex colors. Unofficial extensions exist where the vertex color is included right after the 3 vertex coordinates in a `v` declaration, such as `v 7.75 7.75 0.0 1.0 0.0 0.0`, in which case the RGB color would be `(255, 0, 0)`, i.e. red. Blender does not write nor read vertex colors to and from an `.obj` file, though it is possible to export the mesh in the `.ply` format, which includes vertex colors, and then import it in [MeshLab](https://github.com/cnr-isti-vclab/meshlab) and export an `.obj` file with vertex colors.
 
 The material properties are interpolated among the vertices of the triangle which contains the contact point and then mixed with the material of the dynamic rigid body. Note that a material mixing pair will override the per-vertex material.
 

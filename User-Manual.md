@@ -458,7 +458,7 @@ The `result` contains the entity that was hit first by the ray, or it may be `en
 
 All angles in `Edyn` are specified in radians. The utility functions [`edyn::to_radians`](https://github.com/xissburg/edyn/blob/046c81838a6df554df70d73ec9e3b4756d01bf07/include/edyn/math/math.hpp#L21) and [`edyn::to_degrees`](https://github.com/xissburg/edyn/blob/046c81838a6df554df70d73ec9e3b4756d01bf07/include/edyn/math/math.hpp#L14) can be used to convert between radians and degrees and vice-versa.
 
-Torque is specified in `Nm/rad`, which is a practical unit for the engine internals due to radians being used everywhere, but it is not an intuitive unit of measurement. The `edyn::to_Nm_per_radian` will convert from `Nm/degree` to `Nm/rad`.
+Torque is specified in `Nm/rad`, which is a practical unit for the engine internals due to radians being used everywhere, but it is not an intuitive unit of measurement. The `edyn::to_Nm_per_radian` function will convert from `Nm/degree` to `Nm/rad`.
 
 # Rag dolls
 

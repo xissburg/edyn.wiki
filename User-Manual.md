@@ -204,7 +204,7 @@ edyn::register_external_components<ext_component>(registry);
 // in an external system function.
 ```
 
-The entities in the island worker's registry do not match up with the entities in the main registry, since in `EnTT` there's no possibility of creating an entity with a specific value. Thus, _entity mapping_ is done, i.e. for every new entity in the main registry, a corresponding new entity is created in the island worker's private registry and a bidirectional map is established. For that reason, components that contain `entt::entity` values need to be transformed into island worker's space when imported, and vice-versa. If your external component has an `entt::entity` in it, it has to be registered with EnTT's runtime reflection system `entt::meta` and at the very least, all members that contain entities (be it a plain `entt::entity` or a container of entities such as `std::vector<entt::entity>`) must be specified. _Edyn_ will search through the members registered in `entt::meta` to find which ones contain entities and map them from remote to local.
+The entities in the island worker's registry do not match up with the entities in the main registry, since in `EnTT` there's no possibility of creating an entity with a specific value. Thus, _entity mapping_ is done, i.e. for every new entity in the main registry, a corresponding new entity is created in the island worker's private registry and a bidirectional map is established. For that reason, components that contain `entt::entity` values need to be transformed into island worker's space when imported, and vice-versa. If your external component has an `entt::entity` in it, it has to be registered with `EnTT`'s runtime reflection system `entt::meta` and at the very least, all members that contain entities (be it a plain `entt::entity` or a container of entities such as `std::vector<entt::entity>`) must be specified. `Edyn` will search through the members registered in `entt::meta` to find which ones contain entities and map them from remote to local.
 
 ```cpp
 struct ext_component {
@@ -213,6 +213,7 @@ struct ext_component {
 
 // Register external component later.
 edyn::register_external_components<ext_component>(registry);
+// Register component with entt::meta.
 entt::meta<ext_component>().type().data<&ext_component::entity, entt::as_ref_t>("entity"_hs);
 ```
 

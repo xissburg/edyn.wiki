@@ -10,14 +10,14 @@ It operates in conjunction with an `entt::registry` which makes it ideal for any
 
 The physics simulation step happens in each island worker independently. This is the order of major updates:
 
-1. Process messages and island deltas, thus synchronizing state with the main registry, which might create new entities in the local registry.
+1. Process messages and registry operations, thus synchronizing state with the main registry, which might create new entities in the local registry.
 2. Run broad-phase collision detection. Contact manifolds are created and destroyed in this step.
 3. Run narrow-phase collision detection. Closest point calculations are performed and contact points are created. 
 4. Apply external forces such as gravity.
 5. Solve constraints.
 6. Apply constraint impulses.
 7. Integrate velocities to obtain new positions and orientations.
-8. Send island delta to coordinator.
+8. Send registry operations accumulated during step to coordinator.
 
 The main features include:
 

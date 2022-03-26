@@ -47,7 +47,7 @@ The main features include:
 
 # Creating a scene and running a simulation
 
-Before setting up the physics scene, `edyn::init()` must be called to initialize some internals such as the worker threads. Then, `edyn::attach(registry)` must be called to make an `entt::registry` ready to be used for physics simulation. Finally, rigid bodies and constraints can be created in the registry. In the main loop of the application, `edyn::update(registry)` must be called to keep the registry updated with the latest physics state. Due to its multithreaded nature, the update function does not actually do any physics simulation, it basically does island management, and the islands actually run the simulation in separate threads.
+Before setting up the physics scene, `edyn::init()` must be called to initialize some internals such as the worker threads. Then, `edyn::attach(registry)` must be called to make an `entt::registry` ready to be used for physics simulation. Finally, rigid bodies and constraints can be created in the registry. In the main loop of the application, `edyn::update(registry)` must be called to keep the registry updated with the latest physics state. Due to its multi-threaded nature, the update function does not actually do any physics simulation, it basically does island management, and the islands actually run the simulation in separate threads.
 
 ```cpp
 // Initialization.
@@ -90,6 +90,8 @@ edyn::detach(registry);
 edyn::deinit();
 ```
 
+The `edyn::init()` function can take an `edyn::init_config` as parameter containing initialization options. Currently the only setting available is the number of worker threads, which, if left unspecified, will be set to the value of `std::thread::hardware_concurrency()`.
+
 All rigid bodies have the `edyn::position` and `edyn::orientation` components, however these should not be used for rendering or else the result will have noticeable stutter. That is because the simulation always runs in steps of fixed delta time and the data coming from different island workers might not be exactly synchronized to the same point in time. To ameliorate these issues, interpolation/extrapolation is done to align the state of all rigid bodies to the same point in time, and that state is available in the `edyn::present_position` and `edyn::present_orientation` components.
 
 The `edyn::orientation` and `edyn::present_orientation` components are derived from `edyn::quaternion`. It's important to note that the elements of `edyn::quaternion` are ordered as `x y z w`, which could be different of the graphics engine you might be interfacing with. Some engines use the `w x y z` order, thus be careful to not get these mixed up.
@@ -101,7 +103,7 @@ Rigid bodies can be of three types:
 
 Some shapes can only be used with static rigid bodies, i.e. `edyn::plane_shape`, `edyn::mesh_shape` and `edyn::paged_mesh_shape`. There's no moment of inertia calculation for these shapes and there's no collision detection algorithm implemented between them. They also ignore any transforms applied to the rigid body (i.e. `edyn::position` and `edyn::orientation`) for performance and complexity reasons.
 
-Shapes are optional. Rigid bodies without a shape obviously do not take part in collision detection. They can be constrained with other rigid bodies however and can be used as internal components of a machine such as drivetrain components of a vehicle.
+Shapes are optional. Rigid bodies without a shape are termed _amorphous_ and do not take part in collision detection. They can be constrained with other rigid bodies however and be used as internal components of a machine such as drive-train components of a vehicle.
 
 The material is optional. It is non-empty by default. If reset (i.e. `def.material.reset()`), the rigid body will not respond to collisions, i.e. collisions will be detected and contact points will be generated but no `edyn::contact_constraint` will be created. These kinds of bodies are known as _sensors_ because they can be used with [collision events](#observing-collision-events) to detect when another body enters a certain volume in the world.
 
@@ -155,7 +157,7 @@ Hinges can be configured to have a preferred resting angle, which simulates the 
 
 # Modifying components
 
-Due to its multithreaded nature, changes to components in the main registry will not be automatically propagated to the island workers. Whenever a relevant component changes, it's important to notify `Edyn` about it. One way to do it is using the `edyn::dirty` component to mark one of more components as dirty for one entity.
+Due to its multi-threaded nature, changes to components in the main registry will not be automatically propagated to the island workers. Whenever a relevant component changes, it's important to notify `Edyn` about it. One way to do it is using the `edyn::dirty` component to mark one of more components as dirty for one entity.
 
 ```cpp
 // Set position of a kinematic entity.

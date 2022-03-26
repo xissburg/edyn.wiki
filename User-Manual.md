@@ -12,7 +12,7 @@ The physics simulation step happens in each island worker independently. This is
 
 1. Process messages and registry operations, thus synchronizing state with the main registry, which might create new entities in the local registry.
 2. Run broad-phase collision detection. Contact manifolds are created and destroyed in this step.
-3. Run narrow-phase collision detection. Closest point calculations are performed and contact points are created. 
+3. Run narrow-phase collision detection. Closest point calculations are performed and contact points are created.
 4. Apply external forces such as gravity.
 5. Solve constraints.
 6. Apply constraint impulses.
@@ -22,10 +22,10 @@ The physics simulation step happens in each island worker independently. This is
 The main features include:
 
 - Discrete collision detection using SAT. Collision detection APIs can be used in isolation.
-- Shapes: 
-  - Box. 
-  - Cylinder. 
-  - Sphere. 
+- Shapes:
+  - Box.
+  - Cylinder.
+  - Sphere.
   - Capsule.
   - Convex polyhedron.
   - Compound, which allows any of the above to be combined into a single shape, which can be concave.
@@ -129,17 +129,17 @@ Do not create `edyn::contact_constraint` manually, since that is done in the bro
 
 The `edyn::point_constraint` constrains a point in one rigid body to another point in another rigid body, i.e. it applies impulses to keep both points at the same location in space. It is also known as a _point-to-point_ constraint, or a _ball joint_.
 
-The pivot points must be assigned to the `edyn::point_constraint::pivot` array, in the object space of the respective rigid body. 
+The pivot points must be assigned to the `edyn::point_constraint::pivot` array, in the object space of the respective rigid body.
 
 If `edyn::point_constraint::friction_torque` is non zero, a torque will be applied against the angular velocity of the rigid bodies which will slow them down, preventing them from swinging forever.
 
-## Hinge constraint 
+## Hinge constraint
 
 The `edyn::hinge_constraint` constrains a pair of rigid bodies to have a pivot point match in space and only allows rotation to happen along a specified axis. It can be used to simulate doors, wheel bearings, elbows, knees, etc.
 
-The `edyn::hinge_constraint::pivot` array contains the pivot points in the object space of the respective rigid body. That is the location the hinge axis passes through. 
+The `edyn::hinge_constraint::pivot` array contains the pivot points in the object space of the respective rigid body. That is the location the hinge axis passes through.
 
-The `edyn::hinge_constraint::frame` property holds an orthonormal basis in the object space of each respective rigid body which represents the orientation of the hinge axis. The first axis in the basis (i.e. the first column in the 3x3 matrix) is the hinge axis. The other two are used to calculate the relative rotation about the hinge axis, which is necessary when using angular limits. The function `edyn::hinge_constraint::set_axes` provides a quick and simple way to assign the hinge axis. 
+The `edyn::hinge_constraint::frame` property holds an orthonormal basis in the object space of each respective rigid body which represents the orientation of the hinge axis. The first axis in the basis (i.e. the first column in the 3x3 matrix) is the hinge axis. The other two are used to calculate the relative rotation about the hinge axis, which is necessary when using angular limits. The function `edyn::hinge_constraint::set_axes` provides a quick and simple way to assign the hinge axis.
 
 The `edyn::hinge_constraint::angle_min` and `edyn::hinge_constraint::angle_max` hold the angular limits, where `angle_min` must be smaller than `angle_max`. The angle between the second or third basis vector of the frames is used to determine the limits. That means you need to know in which direction these basis vectors point towards in order to determine what the limits should be.
 
@@ -147,7 +147,7 @@ The `edyn::hinge_constraint::limit_restitution` is a restitution coefficient to 
 
 If `edyn::hinge_constraint::friction_torque` is non zero, a torque will be applied along the hinge axis which will slow down the relative angular velocity of the rigid bodies.
 
-Damping can be used as a form of speed-dependent friction. The edyn::hinge_constraint::damping` variable holds the hinge damping in `Nm/(rad/s)`, i.e. torque applied per unit of angular velocity along the hinge axis.
+Damping can be used as a form of speed-dependent friction. The `edyn::hinge_constraint::damping` variable holds the hinge damping in `Nm/(rad/s)`, i.e. torque applied per unit of angular velocity along the hinge axis.
 
 Bump stops can be used to make the limits feel smoother, as if there was a piece of rubber at the limit to make it less harsh. When the distance between the angle and the limit gets below `edyn::hinge_constraint::bump_stop_angle`, the bump top spring becomes effective with stiffness given by `edyn::hinge_constraint::bump_stop_stiffness` in `Nm/rad`.
 
@@ -181,7 +181,7 @@ You may want to run logic alongside the physics simulation which happens in back
 
 ## External systems
 
-In most cases, running the logic that pertains to dynamic entities in the main thread and pushing changes to their islands is a rather wasteful choice. It also does not operate on the latest data nor it has the chance to run in every step of the simulation since the main thread can be updated at a lower rate than the island worker (e.g. 60 Hz in the main thread vs 120 Hz in the island worker). For that reason, `Edyn` allows external systems to run in the island workers, before and after every step of the simulation. These external systems have access to the worker's private registry and can modify the components directly. 
+In most cases, running the logic that pertains to dynamic entities in the main thread and pushing changes to their islands is a rather wasteful choice. It also does not operate on the latest data nor it has the chance to run in every step of the simulation since the main thread can be updated at a lower rate than the island worker (e.g. 60 Hz in the main thread vs 120 Hz in the island worker). For that reason, `Edyn` allows external systems to run in the island workers, before and after every step of the simulation. These external systems have access to the worker's private registry and can modify the components directly.
 
 ```cpp
 void update_external_systems(entt::registry &registry) {
@@ -353,13 +353,13 @@ Spinning friction applies torque along the contact normal. Its impulse is found 
 
 ## Restitution
 
-The coefficient of restitution represents the elasticity or bounciness of a rigid body. To properly propagate the shock of a collision on a chain of connected rigid bodies with non-zero restitution, `Edyn` employs a _restitution solver_ which runs before the constraint solver. The restitution solver solves small groups of contact constraints in isolation over a few iterations until the normal relative velocity of all contact points is positive, i.e. they're separating (within a threshold). 
+The coefficient of restitution represents the elasticity or bounciness of a rigid body. To properly propagate the shock of a collision on a chain of connected rigid bodies with non-zero restitution, `Edyn` employs a _restitution solver_ which runs before the constraint solver. The restitution solver solves small groups of contact constraints in isolation over a few iterations until the normal relative velocity of all contact points is positive, i.e. they're separating (within a threshold).
 
 The number of iterations can be set via `edyn::set_solver_restitution_iterations` and `edyn::set_solver_individual_restitution_iterations`, where the latter represents the number of iterations used when solving each subgroup of constraints. If the number of iterations is set to zero, the restitution solver is deactivated. Restitution will still work in this case, though in limited fashion, where only the contacts with non-zero restitution which have an initial penetration velocity will actually be treated as having non-zero restitution and existing contacts which have zero normal relative velocity will be treated as if their restitution was zero, which is a limitation of the sequential impulses constraint solver which is solved by the restitution solver. The restitution solver can be quite expensive to run so you might want to deactivate it if you don't need this effect.
 
 ## Per-vertex material properties
 
-It is possible to have per-vertex friction and restitution coefficients in triangle meshes (`edyn::mesh_shape` and `edyn::paged_mesh_shape`). For `edyn::mesh_shape`, the functions `edyn::triangle_mesh::insert_friction_coefficients` and `edyn::triangle_mesh::insert_restitution_coefficients` can be used to assign the coefficients to the triangle mesh. 
+It is possible to have per-vertex friction and restitution coefficients in triangle meshes (`edyn::mesh_shape` and `edyn::paged_mesh_shape`). For `edyn::mesh_shape`, the functions `edyn::triangle_mesh::insert_friction_coefficients` and `edyn::triangle_mesh::insert_restitution_coefficients` can be used to assign the coefficients to the triangle mesh.
 
 The function `edyn::load_tri_mesh_from_obj` can load vertex colors which can be passed to `edyn::create_paged_triangle_mesh` which will assign the material properties from the vertex colors when creating the `edyn::paged_triangle_mesh`. The red color is interpreted as friction, the green color as restitution. The vertex colors can be separated and passed to `edyn::triangle_mesh::insert_friction_coefficients` and `edyn::triangle_mesh::insert_restitution_coefficients` ([see example](https://github.com/xissburg/edyn-testbed/blob/master/src/per_vertex_materials.cpp)).
 
@@ -417,7 +417,7 @@ if (result.num_points > 0) {
 }
 ```
 
-Each point in the result, which is of type `edyn::collision_result::collision_point`, contains the closest points in object space (`pivotA` and `pivotB`) the contact normal and the signed distance. 
+Each point in the result, which is of type `edyn::collision_result::collision_point`, contains the closest points in object space (`pivotA` and `pivotB`) the contact normal and the signed distance.
 
 It may also contain the closest features (`featureA` and `featureB`). The feature will not be present for shapes which don't have any (such as sphere and plane) and for shapes where it would require extra calculations to obtain them (such as polyhedron shape). Since the closest features are not necessary for the physics engine to function in most cases, it has been chosen to only provide them if they're already available as a result of the closest point calculation. The only exception where they are needed in the physics engine, is when [per-vertex materials](#per-vertex-material-properties) are being used in a triangle mesh, where it needs to know which triangle is involved in the collision in order to interpolate the values at the vertices.
 
@@ -471,3 +471,112 @@ The returned `edyn::ragdoll_entities` contains the entities for all rigid bodies
 The `edyn::ragdoll_entities` contains separate entities for several body parts. Notable ones are the shoulder and the arm twist entities. A separate rigid body is created for the shoulder, which simulates movement of the scapula and collar bone. It is an _amorphous_ rigid body (i.e. it doesn't have a shape). It is connected to the upper torso and the upper arm connects to it. The arm twist rigid body is also amorphous and it simulates twisting of the forearm. It is connected via a hinge to the lower arm body and the hand connects to it.
 
 The complexity of a rag doll can lead to unstable simulations at the default simulation rate of 60 steps per second. It might be necessary to increase it by using a lower fixed delta time such as 4 or 8 milliseconds, which can be set via `edyn::set_fixed_dt`.
+
+# Networked physics
+
+`Edyn` supports network synchronization in a client-server architecture. It implements a jitter buffer (aka playout delay buffer) in the server-side and performs extrapolation in the client-side. It writes the state of physical entities into packets which are provided via an `EnTT` signal and received packets must be fed into the engine. How the packet data is transmitted between clients and server is up to the user, who can use their means of choice.
+
+Entities that must be shared across the network must have a `edyn::networked_tag` assigned to them. This includes rigid bodies, constraints and [external entities](#external-entities).
+
+## Registry snapshots
+
+Client and server exchange registry snapshots with each other which contain a set of entities and components to be imported into their registries. These can be of two types: _transient_ or _general_.
+
+Transient snapshots are sent regularly many times per second (between 10 and 30 times per second, usually) and will only include components that are classified as transient, which are components that change very often, usually every step of the simulation, such as rigid body transforms and velocities. Packet loss is acceptable for transient snapshots.
+
+General snapshots include non-transient components and are only generated when a non-transient component is marked as dirty in a networked entity. These snapshots need to have their delivery guaranteed.
+
+The transient snapshot rate can be set using `edyn::set_network_client_snapshot_rate` in the client. In the server, it is assigned to each client in the `edyn::remote_client` component.
+
+## AABB of interest
+
+Every client has an AABB of interest in the server, which determines which entities will be sent to the client. As entities come in and out of the AABB, they will be consequently instantiated and destroyed in the client.
+
+## Server
+
+The server is initialized with a call to `edyn::init_network_server` and it's necessary to register with the packet sink `edyn::network_server_packet_sink` so packets can be sent over the network when they're generated. The sink function could look like:
+
+```cpp
+void send_edyn_packet_to_client(entt::registry &registry,
+                                entt::entity client_entity,
+                                const edyn::packet::edyn_packet &packet)
+{
+    auto data = std::vector<uint8_t>{};
+    auto archive = edyn::memory_output_archive(data);
+    // Safe to use const_cast because an output archive will not modify the argument.
+    archive(const_cast<edyn::packet::edyn_packet &>(packet));
+
+    // Then send `data` over the network...
+}
+```
+
+When new clients connect to the server, a client must be created using `edyn::server_make_client`. All client properties are assigned to the client entity and any application-specific properties should be assigned as well. When the client disconnects, the client entity should be destroyed.
+
+A real application will often have its own list of packet types, and the `edyn::edyn_packet` must be added to the list. When an `edyn_packet` is received, it must be deserialized and fed into the engine, using `edyn::server_receive_packet`, such as:
+
+```cpp
+auto archive = edyn::memory_input_archive(data, data_length);
+edyn::packet::edyn_packet packet;
+archive(packet);
+
+if (!archive.failed()) {
+    // client_entity is the entity of the client who sent this packet.
+    edyn::server_receive_packet(registry, client_entity, packet);
+}
+```
+
+The `edyn::update_network_server` function must be called regularly before `edyn::update` to perform the server duties, such as processing packets, updating AABBs of interest and publishing transient snapshots.
+
+For more details, see [edyn_server.cpp](https://github.com/xissburg/edyn-testbed/blob/master/server/src/edyn_server.cpp) for an example of a server setup using [ENet](https://github.com/lsalzman/enet).
+
+## Client
+
+A client must be initialized with a call to `edyn::init_network_client`. When the client connects to a server, `edyn::network_client_packet_sink` must be called to register a listener which will dispatch the `edyn_packet`s to server as they're generated. The listener could look like:
+
+```cpp
+void send_edyn_packet_to_server(const edyn::packet::edyn_packet &packet)
+{
+    auto data = std::vector<uint8_t>{};
+    auto archive = edyn::memory_output_archive(data);
+    // Safe to use const_cast because an output archive will not modify the argument.
+    archive(const_cast<edyn::packet::edyn_packet &>(packet));
+
+    // Then send `data` over the network...
+}
+```
+
+When an `edyn_packet` arrives, it must be fed into the engine using `edyn::client_receive_packet`, such as:
+
+```cpp
+auto archive = edyn::memory_input_archive(data, data_length);
+edyn::packet::edyn_packet packet;
+archive(packet);
+
+if (!archive.failed()) {
+    edyn::client_receive_packet(registry, packet);
+}
+```
+
+The `edyn::update_network_client` function must be called regularly, before `edyn::update`, to perform the client-side duties, such as processing created and destroyed networked entities, publishing transient snapshots, and starting extrapolation jobs and merging their results into the simulation.
+
+For more details, see [basic_networking.cpp](https://github.com/xissburg/edyn-testbed/blob/master/client/src/basic_networking.cpp) for an example of a client setup using [ENet](https://github.com/lsalzman/enet).
+
+## Discontinuities
+
+When extrapolated state is merged into the current simulation, discontinuities are created due to misprediction. These discontinuities are accumulated each time an extrapolation finishes and their value is added to the current transform and assigned to the present transforms (`edyn::present_position` and `edyn::present_orientation`). Then, they are decayed over time, thus smoothing out what would be jittery motion. The rate with which they decay can be set using `edyn::set_network_client_discontinuity_decay_rate`, which is a value in `[0, 1)` that multiplies the current discontinuity offset and assigns the result to itself in every step of the simulation. Changes to the fixed delta time will have the undesirable effect of changing the rate of decay.
+
+## Round-trip time
+
+The round-trip time (RTT) is an important value for internal timing calculations and it is usually available in networking engines. It must be updated regularly using `edyn::set_network_client_round_trip_time` in the client-side, and `edyn::server_set_client_round_trip_time` for each client in the server-side.
+
+## Packet reliability
+
+Ideally, communication will be done via UDP with a custom reliability layer on top, such as what [ENet](https://github.com/lsalzman/enet) and [Yojimbo](https://github.com/networkprotocol/yojimbo) does. Packet loss is acceptable for certain packets, such as transient snapshots, which are sent many times per second. The function `edyn::should_send_reliably` will tell whether the packet needs reliability, which is information that can be passed into the networking library to allow it to operate more efficiently by not checking for packet loss and not resending the packets that are sent most often.
+
+## External networked components
+
+External components can be registered with `Edyn` to be included in the registry snapshot packets. These entities must be first registered as external components using `edyn::register_external_components`, and then registered as networked components using `edyn::register_networked_components`.
+
+Networked components can be classified as transient and/or input, meaning:
+- **Transient**: components that change often and will have their state included in the transient snapshots, which are registry snapshots that are sent many times per second.
+- **Input**: components that are fully owned by the client and the server will always accept their state, as long as they pass data validation. Components that are user input (e.g. steering of a vehicle) should be tagged as such.

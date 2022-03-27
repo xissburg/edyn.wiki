@@ -38,6 +38,8 @@ The main features include:
   - Generic constraint: allows individual degrees of freedom to be constrained.
   - Hinge constraint: constrains two bodies around an axis passing through a point.
   - Point constraint: constrains two bodies at a point.
+  - CV-joint constraint: constant velocity joint.
+  - Cone constraint: constrains a point in one body to stay inside a cone in the other body. Used primarily in rag dolls.
   - Gravity constraint: applies gravitational force between two entities following Newton's law of gravitation.
   - Null constraint: a constraint that does nothing. It can be used to create an edge in the entity graph and ensure that two entities always live in the same island.
 - Sequential-Impulses constraint solver.

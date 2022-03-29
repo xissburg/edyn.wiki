@@ -229,22 +229,22 @@ It might be necessary to have an entity which is not a rigid body to be present 
 
 # Collision filtering
 
-Collisions can be filtered using collision groups and masks, which are a pair of 64-bit unsigned ints used a bit flags. A high bit in the group signals presence in that group. A high bit in the mask indicates participation in collisions with the group in that bit's position. For example, if one rigid body has a collision group of `1` and another has a collision mask of `~1` (bitwise not) then they will not collide.
+Collisions can be filtered using collision groups and masks, which are a pair of 64-bit unsigned ints used a bitsets. Each bit represents one group and high bit signals presence in that group. A high bit in the mask bitset indicates participation in collisions with bodies in the group in that same bit position. For example, if one rigid body has a collision group of `1` and another has a collision mask of `~1` (bitwise not) then they will not collide.
 
-The collision group and masks can be set in the rigid body definition:
+The collision group and mask can be set in the rigid body definition:
 
 ```cpp
 auto def1 = edyn::rigidbody_def();
 //...
-def1.collision_group = 1ULL; // This rigid body is in the first group...
-def1.collision_mask = ~2ULL; // ...and it does not collide with rigid bodies in the second group.
+def1.collision_group = 1ull; // This rigid body is in the first group...
+def1.collision_mask = ~(1ull << 1); // ...and it does not collide with rigid bodies in the second group.
 //...
 edyn::make_rigidbody(registry, def1);
 // Make a rigid body which does not collide with the one created above.
 auto def2 = edyn::rigidbody_def();
 //...
-def2.collision_group = 2ULL; // This rigid body is in the second group...
-def2.collision_mask = ~1ULL; // ...and it does not collide with rigid bodies in the first group.
+def2.collision_group = (1ull << 1); // This rigid body is in the second group...
+def2.collision_mask = ~1ull; // ...and it does not collide with rigid bodies in the first group.
 //...
 edyn::make_rigidbody(registry, def2);
 ```

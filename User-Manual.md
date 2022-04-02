@@ -579,7 +579,7 @@ Ideally, communication will be done via UDP with a custom reliability layer on t
 
 ## External networked components
 
-External components can be registered with `Edyn` to be included in the registry snapshot packets. These entities must be first registered as external components using `edyn::register_external_components`, and then registered as networked components using `edyn::register_networked_components`.
+External components can be registered with `Edyn` to be included in the registry snapshot packets. They must be registered as external components using `edyn::register_external_components`, and then registered as networked components using `edyn::register_networked_components`.
 
 Networked components can be classified as transient and/or input, meaning:
 - **Transient**: components that change often and will have their state included in the transient snapshots, which are registry snapshots that are sent many times per second.

@@ -484,13 +484,11 @@ Entities that must be shared across the network must have a `edyn::networked_tag
 
 ## Registry snapshots
 
-Client and server exchange registry snapshots with each other which contain a set of entities and components to be imported into their registries. These can be of two types: _transient_ or _general_.
+Client and server exchange registry snapshots with each other which contain a set of entities and components to be imported into their registries. Snapshots are sent regularly many times per second (between 10 and 30 times per second, usually) and will only include components that have changed recently. It will often include rigid body transforms and velocities, as these change all the time. 
 
-Transient snapshots are sent regularly many times per second (between 10 and 30 times per second, usually) and will only include components that are classified as transient, which are components that change very often, usually every step of the simulation, such as rigid body transforms and velocities. Packet loss is acceptable for transient snapshots.
+These snapshots operate on the assumption that packet loss will happen, thus they can be sent through an unreliable channel via UDP. To decrease the chances that the latest state of a component won't be delivered, when a networked component changes, it will be included repeatedly in the next few packets.
 
-General snapshots include non-transient components and are only generated when a non-transient component is marked as dirty in a networked entity. These snapshots need to have their delivery guaranteed.
-
-The transient snapshot rate can be set using `edyn::set_network_client_snapshot_rate` in the client. In the server, it is assigned to each client in the `edyn::remote_client` component.
+The snapshot rate can be set using `edyn::set_network_client_snapshot_rate` in the client. In the server, it is assigned to each client in the `edyn::remote_client` component.
 
 ## AABB of interest
 
@@ -516,7 +514,7 @@ void send_edyn_packet_to_client(entt::registry &registry,
 
 When new clients connect to the server, a client must be created using `edyn::server_make_client`. All client properties are assigned to the client entity and any application-specific properties should be assigned as well. When the client disconnects, the client entity should be destroyed.
 
-A real application will often have its own list of packet types, and the `edyn::edyn_packet` must be added to the list. When an `edyn_packet` is received, it must be deserialized and fed into the engine, using `edyn::server_receive_packet`, such as:
+A real application will often have its own list of packet types, and the `edyn::edyn_packet` must become one of them. When an `edyn_packet` is received, it must be deserialized and fed into the engine, using `edyn::server_receive_packet`, such as:
 
 ```cpp
 auto archive = edyn::memory_input_archive(data, data_length);
@@ -529,7 +527,7 @@ if (!archive.failed()) {
 }
 ```
 
-The `edyn::update_network_server` function must be called regularly before `edyn::update` to perform the server duties, such as processing packets, updating AABBs of interest and publishing transient snapshots.
+The `edyn::update_network_server` function must be called regularly before `edyn::update` to perform the server duties, such as processing packets, updating AABBs of interest and publishing registry snapshots.
 
 For more details, see [edyn_server.cpp](https://github.com/xissburg/edyn-testbed/blob/master/server/src/edyn_server.cpp) for an example of a server setup using [ENet](https://github.com/lsalzman/enet).
 
@@ -561,7 +559,7 @@ if (!archive.failed()) {
 }
 ```
 
-The `edyn::update_network_client` function must be called regularly, before `edyn::update`, to perform the client-side duties, such as processing created and destroyed networked entities, publishing transient snapshots, and starting extrapolation jobs and merging their results into the simulation.
+The `edyn::update_network_client` function must be called regularly, before `edyn::update`, to perform the client-side duties, such as processing created and destroyed networked entities, publishing registry snapshots, and starting extrapolation jobs and merging their results into the simulation.
 
 For more details, see [basic_networking.cpp](https://github.com/xissburg/edyn-testbed/blob/master/client/src/basic_networking.cpp) for an example of a client setup using [ENet](https://github.com/lsalzman/enet).
 
@@ -575,12 +573,10 @@ The round-trip time (RTT) is an important value for internal timing calculations
 
 ## Packet reliability
 
-Ideally, communication will be done via UDP with a custom reliability layer on top, such as what [ENet](https://github.com/lsalzman/enet) and [Yojimbo](https://github.com/networkprotocol/yojimbo) does. Packet loss is acceptable for certain packets, such as transient snapshots, which are sent many times per second. The function `edyn::should_send_reliably` will tell whether the packet needs reliability, which is information that can be passed into the networking library to allow it to operate more efficiently by not checking for packet loss and not resending the packets that are sent most often.
+Ideally, communication will be done via UDP with a custom reliability layer on top, such as what [ENet](https://github.com/lsalzman/enet) and [Yojimbo](https://github.com/networkprotocol/yojimbo) do. Packet loss is acceptable for certain packets, such as registry snapshots, which are sent many times per second. The function `edyn::should_send_reliably` will tell whether the packet needs reliability, which is information that can be passed into the networking library to allow it to operate more efficiently by not checking for packet loss and not resending the packets that are sent most often.
 
 ## External networked components
 
 External components can be registered with `Edyn` to be included in the registry snapshot packets. They must be registered as external components using `edyn::register_external_components`, and then registered as networked components using `edyn::register_networked_components`.
 
-Networked components can be classified as transient and/or input, meaning:
-- **Transient**: components that change often and will have their state included in the transient snapshots, which are registry snapshots that are sent many times per second.
-- **Input**: components that are fully owned by the client and the server will always accept their state, as long as they pass data validation. Components that are user input (e.g. steering of a vehicle) should be tagged as such.
+Components can be tagged as _input_ by deriving from `edyn::network_input` which turns them into components that are fully owned by the client and the server will always accept their state, as long as they don't fail data validation. Components that are user input (e.g. steering of a vehicle) should be tagged as such.

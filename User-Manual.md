@@ -223,6 +223,15 @@ entt::meta<ext_component>().type().data<&ext_component::entity, entt::as_ref_t>(
 
 Now, when components of this type are imported into the island worker's private registry, it will point to the correct entity.
 
+Besides mapping foreign entities into the local registry, it might be desirable to perform other transformations in a component when it's imported. An override or specialization of the function template `edyn::merge_component` can be provided to replace the default behavior, which simply assigns the remote value. For example, if your component contains a `std::vector` and you want to append new elements into it instead of replacing, an implementation such as this can be used:
+
+```cpp
+template<>
+void edyn::merge_component<MyComponent>(MyComponent &current, const MyComponent &new_value) {
+    current.vec.insert(current.vec.end(), new_value.vec.begin(), new_value.vec.end());
+}
+```
+
 ## External entities
 
 It might be necessary to have an entity which is not a rigid body to be present in the island where a rigid body resides so it can be accessed in an external system. That can be achieved by tagging it as an _external entity_ using `edyn::tag_external_entity` and connecting it to a rigid body using a `edyn::null_constraint`. Tagging it as external, causes a node to be inserted into the entity graph for that entity and the null constraint creates an edge in the entity graph connecting the external entity to the rigid body. Now, whenever the rigid body is inserted into a new island, the external entity and its components will follow.

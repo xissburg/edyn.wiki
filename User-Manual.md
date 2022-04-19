@@ -586,6 +586,23 @@ Ideally, communication will be done via UDP with a custom reliability layer on t
 
 ## External networked components
 
-External components can be registered with `Edyn` to be included in the registry snapshot packets. They must be registered as external components using `edyn::register_external_components`, and then registered as networked components using `edyn::register_networked_components`.
+External components can be registered with `Edyn` to be included in the registry snapshot packets. They must be registered as external components using `edyn::register_external_components`, and then registered as networked components using `edyn::register_networked_components`. A serialization function must be written for them with the form:
+
+```cpp
+template<typename Archive>
+void serialize(Archive &archive, MyComponent &comp) {
+    archive(comp.member_one);
+    archive(comp.member_two);
+    // etc
+}
+```
+
+This function will be called when de/serializing registry snapshot packets.
+
+## Inputs
 
 Components can be tagged as _input_ by deriving from `edyn::network_input` which turns them into components that are fully owned by the client and the server will always accept their state, as long as they don't fail data validation. Components that are user input (e.g. steering of a vehicle) should be tagged as such.
+
+Not all inputs are idempotent. Some inputs are one-shot events that must be evaluated and then discarded. These kind of inputs are called _actions_, and can be registered separately in the call to `edyn::register_external_components` and `edyn::register_networked_components` (they must be specified in both). It's important to note that **actions are not components**. Instead, they are accumulated in `edyn::action_list`s and consumed at the end of each update. The `edyn::action_list`s are sent to the island workers and then processed in an external system. They're also deleted afterwards. To add actions, simply emplace or get the current `edyn::action_list<Action>` for that entity and add it to its list and mark it as dirty. That will ensure the action will be sent to the workers and will be included in the next registry snapshot. 
+
+It's also necessary to write serialization functions for every action.

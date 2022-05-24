@@ -236,6 +236,13 @@ void edyn::merge_component<MyComponent>(MyComponent &current, const MyComponent 
 
 It might be necessary to have an entity which is not a rigid body to be present in the island where a rigid body resides so it can be accessed in an external system. That can be achieved by tagging it as an _external entity_ using `edyn::tag_external_entity` and connecting it to a rigid body using a `edyn::null_constraint`. Tagging it as external, causes a node to be inserted into the entity graph for that entity and the null constraint creates an edge in the entity graph connecting the external entity to the rigid body. Now, whenever the rigid body is inserted into a new island, the external entity and its components will follow.
 
+```cpp
+auto rb = edyn::make_rigidbody(registry, def);
+auto external = registry.create();
+edyn::tag_external_entity(registry, external);
+edyn::make_constraint<edyn::null_constraint>(registry, rb, external);
+```
+
 # Collision filtering
 
 Collisions can be filtered using collision groups and masks, which are a pair of 64-bit unsigned ints used a bitsets. Each bit represents one group and high bit signals presence in that group. A high bit in the mask bitset indicates participation in collisions with bodies in the group in that same bit position. For example, if one rigid body has a collision group of `1` and another has a collision mask of `~1` (bitwise not) then they will not collide.

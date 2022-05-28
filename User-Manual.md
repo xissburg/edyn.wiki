@@ -24,9 +24,9 @@ The main features include:
 - Discrete collision detection using SAT. Collision detection APIs can be used in isolation.
 - Shapes:
   - Box.
-  - Cylinder.
   - Sphere.
-  - Capsule.
+  - Cylinder, oriented in any of the three coordinate axes.
+  - Capsule, oriented in any of the three coordinate axes.
   - Convex polyhedron.
   - Compound, which allows any of the above to be combined into a single shape, which can be concave.
   - Concave triangle mesh using Voronoi regions to prevent internal edge collisions. Can only be used for static entities such as terrain.

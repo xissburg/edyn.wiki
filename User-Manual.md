@@ -465,6 +465,28 @@ if (result.entity != entt::null) {
 
 The `result` contains the entity that was hit first by the ray, or it may be `entt::null` if nothing was hit. It also contains the fraction between `p0` and `p1` where the intersection occurs, which allows the intersection point to be calculated using linear interpolation. It also contains the normal vector at the point of intersection and extra info in the `info_var` member. The contents of the variant `info_var` depends on the type of shape that was hit. It is empty for a `edyn::sphere_shape` since there's no extra information for a sphere intersection, or in case a `edyn::polyhedron_shape` is hit, it has a `edyn::polyhedron_raycast_info` which contains the index of the face that was hit.
 
+# AABB override
+
+Due to the multi-threaded architecture using islands, where each island has a private registry and runs in a separate background job, rigid bodies in an island have limited visibility of the physics world. That is, they only see what's in their island. That means and external system will only have access to entities in the island where it's running at the time of invocation. This can be an issue with raycasting from within an external system, since the ray will not intersect rigid bodies that are present in other islands. 
+
+One way to make certain rigid bodies reachable is to create a `edyn::null_constraint` among them, but that will negate the benefits of multi-threading to some extent.
+
+A tool that can be helpful solving this problem in many cases is an AABB override. It allows a custom AABB to be set which replaces the AABB of the shape during broadphase. By using an enlarged AABB, the rigid body islands will be merged before they're close to get into contact and at the point where raycasts would register an intersection. The AABB should enclose the shape and the rays. 
+
+To use an AABB override, all that's needed is to assign an `edyn::AABB_override` to the rigid body entity and set it to a value that encloses the shape and the rays.
+
+```cpp
+auto box = edyn::box_shape{0.6, 0.4, 1.8};
+auto def = edyn::rigidbody_def{};
+def.shape = box;
+def.mass = ...
+auto body = edyn::make_rigidbody(registry, def);
+
+auto &aabb_override = registry.emplace<edyn::AABB_override>(body);
+aabb_override = edyn::shape_aabb(box, edyn::vector3_zero, edyn::quaternion_identity);
+aabb_override.min.y -= 0.504; // Add offset at the bottom.
+```
+
 # Angles
 
 All angles in `Edyn` are specified in radians. The utility functions [`edyn::to_radians`](https://github.com/xissburg/edyn/blob/046c81838a6df554df70d73ec9e3b4756d01bf07/include/edyn/math/math.hpp#L21) and [`edyn::to_degrees`](https://github.com/xissburg/edyn/blob/046c81838a6df554df70d73ec9e3b4756d01bf07/include/edyn/math/math.hpp#L14) can be used to convert between radians and degrees and vice-versa.

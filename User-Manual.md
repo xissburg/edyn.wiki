@@ -467,7 +467,7 @@ The `result` contains the entity that was hit first by the ray, or it may be `en
 
 # AABB override
 
-Due to the multi-threaded architecture using islands, where each island has a private registry and runs in a separate background job, rigid bodies in an island have limited visibility of the physics world. That is, they only see what's in their island. That means and external system will only have access to entities in the island where it's running at the time of invocation. This can be an issue with raycasting from within an external system, since the ray will not intersect rigid bodies that are present in other islands. 
+Due to the multi-threaded architecture using islands, where each island has a private registry and runs in a separate background job, rigid bodies in an island have limited visibility of the physics world. That is, they only see what's in their island. That means an external system will only have access to entities in the island where it's running at the time of invocation. This can be an issue with raycasting from within an external system, since the ray will not intersect rigid bodies that are present in other islands. 
 
 One way to make certain rigid bodies reachable is to create a `edyn::null_constraint` among them, but that will negate the benefits of multi-threading to some extent.
 

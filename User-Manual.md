@@ -471,7 +471,7 @@ Due to the multi-threaded architecture using islands, where each island has a pr
 
 One way to make certain rigid bodies reachable is to create a `edyn::null_constraint` among them, but that will negate the benefits of multi-threading to some extent.
 
-A tool that can be helpful solving this problem in many cases is an AABB override. It allows a custom AABB to be set which replaces the AABB of the shape during broadphase. By using an enlarged AABB, the rigid body islands will be merged before they're close to get into contact and at the point where raycasts would register an intersection. The AABB should enclose the shape and the rays. 
+A tool that can be helpful solving this problem in many cases is an AABB override. It allows a custom AABB to be set which replaces the AABB of the shape during broadphase. By using an enlarged AABB, the rigid body islands will be merged before they're close enough to get into contact, and at the point where raycasts would begin registering intersections. The AABB should enclose the shape and the rays. 
 
 To use an AABB override, all that's needed is to assign an `edyn::AABB_override` to the rigid body entity and set it to a value that encloses the shape and the rays.
 

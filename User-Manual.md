@@ -4,22 +4,9 @@ This document shows how to use `Edyn` in practice.
 
 `Edyn` is a real-time physics simulation engine focused on constrained rigid body simulation. On top of that, it seeks to have the capacity to simulate very large worlds leveraging multithreading and distributed simulation.
 
-It operates in conjunction with an `entt::registry` which makes it ideal for any ECS-oriented project that uses [`EnTT`](https://github.com/skypjack/entt). One of the great advantages is that no weird conversions must be done to and from the registry and the usually object-oriented physics engine. All the relevant physics information is associated with the entity, i.e. the `edyn::present_position` and `edyn::present_orientation` can be obtained from the registry and used to render the entity or to do any other computations.
+It operates in conjunction with an `entt::registry` which makes it ideal for any ECS-oriented project that uses [`EnTT`](https://github.com/skypjack/entt). One of the great advantages is that no weird conversions must be done to and from the registry and an object-oriented physics engine. All the relevant physics information is associated with the entity, i.e. the `edyn::present_position` and `edyn::present_orientation` components can be obtained from the registry and used to render the entity and the `edyn::linvel` and `edyn::angvel` components hold the velocity of the rigid body and can be used for any
 
-`Edyn` builds a graph where rigid bodies are nodes and constraints are edges and finds the [connected components](https://en.wikipedia.org/wiki/Component_(graph_theory)) in this graph to split up the rigid bodies and constraints in subsets which can be simulated in isolation because they do not interact with entities in other connected components. These connected components are also known as _islands_, and each island is simulated in a worker thread, inside an _island worker_. As constraints are created and destroyed (especially contact constraints), it checks if any connected components have merged or split and proceeds to destroy or create new islands. As such, no physics simulation is done in the main thread, as it seeks to offload as much work to the worker threads as possible. In the main thread, the _island coordinator_ is responsible for managing all islands. Each island worker has its own private `entt::registry` and after every step of the simulation, it crafts a series of _registry operations_ which contains which entities and components were created, updated and destroyed and sends it to the coordinator via a thread-safe message queue. In the main thread, the coordinator executes the operations onto the main registry thus synchronizing it with the worker's registry.
-
-The physics simulation step happens in each island worker independently. This is the order of major updates:
-
-1. Process messages and registry operations, thus synchronizing state with the main registry, which might create new entities in the local registry.
-2. Run broad-phase collision detection. Contact manifolds are created and destroyed in this step.
-3. Run narrow-phase collision detection. Closest point calculations are performed and contact points are created.
-4. Apply external forces such as gravity.
-5. Solve constraints.
-6. Apply constraint impulses.
-7. Integrate velocities to obtain new positions and orientations.
-8. Send registry operations accumulated during step to coordinator.
-
-The main features include:
+# Features
 
 - Discrete collision detection using SAT. Collision detection APIs can be used in isolation.
 - Shapes:
@@ -47,14 +34,42 @@ The main features include:
 - Collision filtering.
 - Collision events.
 
+# The physics step
+
+This is the order of major updates:
+
+1. Process messages and registry operations, thus synchronizing state with the main registry, which might create new entities in the local registry.
+2. Run broad-phase collision detection. Contact manifolds are created and destroyed in this step.
+3. Run narrow-phase collision detection. Closest point calculations are performed and contact points are created.
+4. Apply external forces such as gravity.
+5. Solve constraints.
+6. Apply constraint impulses.
+7. Integrate velocities to obtain new positions and orientations.
+8. Send registry operations accumulated during step to coordinator.
+
+# Simulation islands
+
+`Edyn` builds a graph where rigid bodies are nodes and constraints are edges and finds the [connected components](https://en.wikipedia.org/wiki/Component_(graph_theory)) in this graph to split up the rigid bodies and constraints in subsets which can be simulated in isolation because they do not interact with entities in other connected components. These connected components are also known as _islands_. As constraints are created and destroyed, the island manager checks if any connected components have merged or split and proceeds to destroy or create new islands.
+
+Rigid bodies in different islands do not affect the motion of each other, which creates the opportunity for parallelization of certain tasks.
+
+When all rigid bodies in an island comes to rest, the island is set to sleep, i.e. a `edyn::sleeping_tag` is assigned to all entities in that island.
+
+# Execution modes
+
+_Edyn_ can be executed in sequential or asynchronous mode, more specifically:
+
+- Sequential: runs the simulation in the calling thread. All the work is done in the call to `edyn::update`. It will only dispatch jobs to run in a background thread for non-blocking tasks such as loading pages in a `edyn::paged_triangle_mesh`.
+- Sequential multi-threaded: identical to the sequential mode except that it will conditionally parallelize parts of the update cycle, mostly using `edyn::parallel_for` in tasks such as narrowphase collision detection and solving constraints per island.
+- Asynchronous: offloads as much work as possible to background threads to make the call to `edyn::update` as lightweight as possible. This is the highest performing execution mode since it frees up the main thread which generally has a lot more to do than just physics simulation. Using the engine in this mode requires extra steps due to the asynchronous nature of many operations. See the [asynchronous execution](#asynchronous-execution) section for more details.
+
 # Creating a scene and running a simulation
 
-Before setting up the physics scene, `edyn::init()` must be called to initialize some internals such as the worker threads. Then, `edyn::attach(registry)` must be called to make an `entt::registry` ready to be used for physics simulation. Finally, rigid bodies and constraints can be created in the registry. In the main loop of the application, `edyn::update(registry)` must be called to keep the registry updated with the latest physics state. Due to its multi-threaded nature, the update function does not actually do any physics simulation, it basically does island management, and the islands actually run the simulation in separate threads.
+_Edyn_ can be run in one more _EnTT_ registries. Call `edyn::attach(registry)` to make a `entt::registry` ready to be used for physics simulation, and then create rigid bodies and constraints in the registry. In the main loop of the application, `edyn::update(registry)` must be called to step the simulation forward.
 
 ```cpp
 // Initialization.
 entt::registry registry;
-edyn::init();
 edyn::attach(registry);
 
 // Create floor
@@ -89,12 +104,11 @@ while (true) {
 
 // Finish.
 edyn::detach(registry);
-edyn::deinit();
 ```
 
-The `edyn::init()` function can take an `edyn::init_config` as parameter containing initialization options. Currently the only setting available is the number of worker threads, which, if left unspecified, will be set to the value of `std::thread::hardware_concurrency()`.
+The `edyn::init()` function can take an `edyn::init_config` as parameter containing initialization options. Currently the only setting available is the execution mode which determines whether the simulation runs in-place (i.e. sequential) or in a background thread (i.e. asynchronous). More info in the [execution modes](#execution-modes) section.
 
-All rigid bodies have the `edyn::position` and `edyn::orientation` components, however these should not be used for rendering or else the result will have noticeable stutter. That is because the simulation always runs in steps of fixed delta time and the data coming from different island workers might not be exactly synchronized to the same point in time. To ameliorate these issues, interpolation/extrapolation is done to align the state of all rigid bodies to the same point in time, and that state is available in the `edyn::present_position` and `edyn::present_orientation` components.
+All rigid bodies have the `edyn::position` and `edyn::orientation` components, however these should not be used for rendering or else the result will have noticeable stutter. That is because the simulation always runs in steps of fixed delta time, thus the physics state will rarely match what the state would be at the current point in time. To ameliorate these issues, interpolation/extrapolation is done to align the state of all rigid bodies to the same point in time, and that state is available in the `edyn::present_position` and `edyn::present_orientation` components.
 
 The `edyn::orientation` and `edyn::present_orientation` components are derived from `edyn::quaternion`. It's important to note that the elements of `edyn::quaternion` are ordered as `x y z w`, which could be different of the graphics engine you might be interfacing with. Some engines use the `w x y z` order, thus be careful to not get these mixed up.
 
@@ -111,7 +125,7 @@ The material is optional. It is non-empty by default. If reset (i.e. `def.materi
 
 # Creating constraints
 
-Constraints can be created between a pair of rigid bodies to tie their motion in some way. Use the `edyn::make_constraint` function to create constraints.
+Constraints can be created between a pair of rigid bodies to tie their motion in some way. Use the `edyn::make_constraint` function to create constraints. It takes a pair of rigid body entities and an optional setup function as arguments. It ensures the properties assigned are propagated to the simulation worker when running in asynchronous execution mode.
 
 ```cpp
 auto def = edyn::rigidbody_def();
@@ -119,12 +133,11 @@ auto def = edyn::rigidbody_def();
 auto bodyA = edyn::make_rigidbody(registry, def);
 auto bodyB = edyn::make_rigidbody(registry, def);
 // Create a point pivot. It returns an (entity, component) pair.
-auto [point_entity, point_constraint] = edyn::make_constraint<edyn::point_constraint>(registry, bodyA, bodyB);
-// Set pivots.
-point_constraint.pivot[0] = {0, 0.5, 0};
-point_constraint.pivot[1] = {0, -0.5, 0};
-// Not necessary to mark it as dirty because it's a new entity and it will be
-// sent to the island worker in the next update.
+auto point_entity = edyn::make_constraint<edyn::point_constraint>(registry, bodyA, bodyB, [](edyn::point_constraint &point_constraint) {
+    // Set pivots.
+    point_constraint.pivot[0] = {0, 0.5, 0};
+    point_constraint.pivot[1] = {0, -0.5, 0};
+});
 ```
 
 Do not create `edyn::contact_constraint` manually, since that is done in the broad-phase collision detection when the AABB of a pair of rigid bodies intersect.
@@ -157,58 +170,33 @@ Bump stops can be used to make the limits feel smoother, as if there was a piece
 
 Hinges can be configured to have a preferred resting angle, which simulates the presence of a spring which forces the hinge to maintain a certain relative angle, within the limits of its strength. The `edyn::hinge_constraint::rest_angle` holds the relative angle and `edyn::hinge_constraint::stiffness` holds the spring stiffness in `Nm/rad`.
 
-# Modifying components
+# Step callbacks
 
-Due to its multi-threaded nature, changes to components in the main registry will not be automatically propagated to the island workers. Whenever a relevant component changes, it's important to notify `Edyn` about it. One way to do it is using the `edyn::dirty` component to mark one of more components as dirty for one entity.
+The number of physics steps executed in a call to `edyn::update` depends on the time it took between subsequent invocations. It might be desirable to run logic before and/or after each physics step, instead of before/after the call to `edyn::update`. Pre and post step callbacks make it possible. A step callback is a function that takes a registry as argument and can be registered using `edyn::set_pre_step_callback` and `edyn::set_post_step_callback`.
 
-```cpp
-// Set position of a kinematic entity.
-registry.get<edyn::position>(kinematic_entity) = new_pos;
-// Mark position as dirty.
-registry.get_or_emplace<edyn::dirty>(kinematic_entity).updated<edyn::position>();
-```
+In asynchronous execution mode, these callbacks are invoked in the simulation worker in a background thread, which means the registry they receive as argument is not the main registry. Common sense multithreading precautions must be taken.
 
-In every `edyn::update(registry)`, all `edyn::dirty` components are _consumed_ and the requested changes are propagated to the correct island workers.
+# Asynchronous execution
 
-An alternative is `edyn::refresh`:
+When _Edyn_ is initialized in asynchronous mode, there are extra details that must be considered. A simulation worker runs in the background and performs the bulk of the work, allowing the main thread to focus on other things.
 
-```cpp
-// Set position of a kinematic entity.
-registry.get<edyn::position>(kinematic_entity) = new_pos;
-// Request position to be updated in all islands where this entity resides.
-edyn::refresh<edyn::position>(registry, kinematic_entity);
-```
+## Modifying components
 
-# External elements
+It's necessary to ensure that changes to components in the main registry are made visible to `Edyn` when running in asynchronous mode, because these changes must be propagated to the simulation worker. The correct way to do so is via the `entt::registry::replace` and `entt::registry::patch` functions, which trigger the invocation of component update observers. Direct assignment to a reference of a component will not work.
 
-You may want to run logic alongside the physics simulation which happens in background threads. `Edyn` offers facilities which allow custom code to be run in every simulation step.
-
-## External systems
-
-In most cases, running the logic that pertains to dynamic entities in the main thread and pushing changes to their islands is a rather wasteful choice. It also does not operate on the latest data nor it has the chance to run in every step of the simulation since the main thread can be updated at a lower rate than the island worker (e.g. 60 Hz in the main thread vs 120 Hz in the island worker). For that reason, `Edyn` allows external systems to run in the island workers, before and after every step of the simulation. These external systems have access to the worker's private registry and can modify the components directly.
-
-```cpp
-void update_external_systems(entt::registry &registry) {
-    // This is the required signature for an external system function.
-    // This function will be called concurrently, each time with a different
-    // registry, since it is called in all island workers.
-}
-// Assign function to run before every simulation step.
-edyn::set_external_system_pre_step(registry, &update_external_systems);
-```
 ## External components
 
-It may be desirable to have external components be present in the worker's registry as well. Components that are not `Edyn`'s own will not be shared with island workers automatically, since `Edyn` has no knowledge of them and will only share relevant internal components by default. These components can be declared to be shared explicitly.
+To propagate changes from the main registry to the simulation worker, `Edyn` must know which components must be replicated. Among `Edyn`'s own components, it's known which must be replicated, but it's impossible to decipher which of your components must also be replicated. For that reason, these _external components_ must be registered.
 
 ```cpp
 struct ext_component {};
 // Make Edyn aware of external component.
 edyn::register_external_components<ext_component>(registry);
-// Now the external components can be obtained from the registry
-// in an external system function.
+// Now the external components will be available in the registry given to a
+// pre/post step callback.
 ```
 
-The entities in the island worker's registry do not match up with the entities in the main registry, since in `EnTT` there's no possibility of creating an entity with a specific value. Thus, _entity mapping_ is done, i.e. for every new entity in the main registry, a corresponding new entity is created in the island worker's private registry and a bidirectional map is established. For that reason, components that contain `entt::entity` values need to be transformed into island worker's space when imported, and vice-versa. If your external component has an `entt::entity` in it, it has to be registered with `EnTT`'s runtime reflection system `entt::meta` and at the very least, all members that contain entities (be it a plain `entt::entity` or a container of entities such as `std::vector<entt::entity>`) must be specified. `Edyn` will search through the members registered in `entt::meta` to find which ones contain entities and map them from remote to local.
+The entities in the simulation worker's registry do not match up with the entities in the main registry, since in `EnTT` there's no possibility of creating an entity with a specific value. Thus, _entity mapping_ is done, i.e. for every new entity in the main registry, a corresponding new entity is created in the simulation worker's registry and a bidirectional map is established. For that reason, components that contain `entt::entity` values need to be transformed into simulation worker's space when imported, and vice-versa. If your external component has an `entt::entity` in it, it has to be registered with `EnTT`'s runtime reflection system `entt::meta` and at the very least, all members that contain entities (be it a plain `entt::entity` or a container of entities such as `std::vector<entt::entity>`) must be specified. `Edyn` will search through the members registered in `entt::meta` to find which ones contain entities and map them from remote to local.
 
 ```cpp
 struct ext_component {
@@ -221,7 +209,7 @@ edyn::register_external_components<ext_component>(registry);
 entt::meta<ext_component>().type().data<&ext_component::entity, entt::as_ref_t>("entity"_hs);
 ```
 
-Now, when components of this type are imported into the island worker's private registry, it will point to the correct entity.
+Now, when components of this type are imported into the simulation worker's registry, it will point to the correct entity.
 
 Besides mapping foreign entities into the local registry, it might be desirable to perform other transformations in a component when it's imported. An override or specialization of the function template `edyn::merge_component` can be provided to replace the default behavior, which simply assigns the remote value. For example, if your component contains a `std::vector` and you want to append new elements into it instead of replacing, an implementation such as this can be used:
 
@@ -234,7 +222,7 @@ void edyn::merge_component<MyComponent>(MyComponent &current, const MyComponent 
 
 ## External entities
 
-It might be necessary to have an entity which is not a rigid body to be present in the island where a rigid body resides so it can be accessed in an external system. That can be achieved by tagging it as an _external entity_ using `edyn::tag_external_entity` and connecting it to a rigid body using a `edyn::null_constraint`. Tagging it as external, causes a node to be inserted into the entity graph for that entity and the null constraint creates an edge in the entity graph connecting the external entity to the rigid body. Now, whenever the rigid body is inserted into a new island, the external entity and its components will follow.
+It might be necessary to have an entity which is not a rigid body to be present in the simulation worker so it will be available in a step callback. That can be achieved by tagging it as an _external entity_ using `edyn::tag_external_entity` and connecting it to a rigid body using a `edyn::null_constraint`. Tagging it as external, causes a node to be inserted into the entity graph for that entity and the null constraint creates an edge in the entity graph connecting the external entity to the rigid body. Now this entity and its components will be replicated in the simulation worker.
 
 ```cpp
 auto rb = edyn::make_rigidbody(registry, def);
@@ -308,8 +296,6 @@ You can find an example of how to use collision events to play sounds in the [bi
 The `contact_manifold` uses a list of indices in the `ids` array to the indices of active contact points in the `points` array. That keeps contact points in a stable location in the array and allows them to be referred to by a stable id/index. That is also used as a small optimization so contact points don't have to be moved within the array on deletion (which is done by swapping with the last element in the `ids` array) which would be a little more expensive since `edyn::contact_point` is a rather big struct.
 
 The normal and friction impulses generated by collisions with restitution are stored separately in `edyn::contact_point::normal_restitution_impulse` and `edyn::contact_point::friction_restitution_impulse` if the number of restitution iterations is non-zero (i.e. the restitution solver is being used) because because if mixed with `normal_impulse` and `friction_impulse` the constraint solver will remove some of the propagated shock and the results will not be correct. Add them up to get the full normal and friction impulses.
-
-Contact points are not updated in the main registry continuously since that would be wasteful by default. In some cases it's desirable to have information such as the contact position, normal vector and applied normal and friction impulse in every frame, which can be used to play sounds or to drive a particle system, for example. If updated contact information is necessary, set the `continuous_contacts` property to true in the `edyn::rigidbody_def`.
 
 Two constraints are used to produce friction, each applying impulses in two orthogonal directions tangent to the surface, thus both being orthogonal to the contact normal as well. These directions are not cached but since they're calculated using `edyn::plane_space`, they can be obtained using the same function and passing the contact normal as argument.
 
@@ -443,7 +429,7 @@ It may also contain the closest features (`featureA` and `featureB`). The featur
 
 # Ray-casting
 
-Ray-casting can be done using the `edyn::raycast` function, such as:
+In sequential execution mode, ray-casting can be done using the `edyn::raycast` function, such as:
 
 ```cpp
 // Given points `p0` and `p1` for the ray:
@@ -463,29 +449,31 @@ if (result.entity != entt::null) {
 }
 ```
 
-The `result` contains the entity that was hit first by the ray, or it may be `entt::null` if nothing was hit. It also contains the fraction between `p0` and `p1` where the intersection occurs, which allows the intersection point to be calculated using linear interpolation. It also contains the normal vector at the point of intersection and extra info in the `info_var` member. The contents of the variant `info_var` depends on the type of shape that was hit. It is empty for a `edyn::sphere_shape` since there's no extra information for a sphere intersection, or in case a `edyn::polyhedron_shape` is hit, it has a `edyn::polyhedron_raycast_info` which contains the index of the face that was hit.
-
-# AABB override
-
-Due to the multi-threaded architecture using islands, where each island has a private registry and runs in a separate background job, rigid bodies in an island have limited visibility of the physics world. That is, they only see what's in their island. That means an external system will only have access to entities in the island where it's running at the time of invocation. This can be an issue with raycasting from within an external system, since the ray will not intersect rigid bodies that are present in other islands. 
-
-One way to make certain rigid bodies reachable is to create a `edyn::null_constraint` among them, but that will negate the benefits of multi-threading to some extent.
-
-A tool that can be helpful solving this problem in many cases is an AABB override. It allows a custom AABB to be set which replaces the AABB of the shape during broadphase. By using an enlarged AABB, the rigid body islands will be merged before they're close enough to get into contact, and at the point where raycasts would begin registering intersections. The AABB should enclose the shape and the rays. 
-
-To use an AABB override, all that's needed is to assign an `edyn::AABB_override` to the rigid body entity and set it to a value that encloses the shape and the rays.
+In asynchronous execution mode, the `edyn::raycast_async` function must be used, such as:
 
 ```cpp
-auto box = edyn::box_shape{0.6, 0.4, 1.8};
-auto def = edyn::rigidbody_def{};
-def.shape = box;
-def.mass = ...
-auto body = edyn::make_rigidbody(registry, def);
+void process_raycast_result(edyn::raycast_id_type id, const edyn::raycast_result &result,
+                            edyn::vector3 p0, edyn::vector3 p1) {
+    // Calculate point of intersection.
+    auto intersection = edyn::lerp(p0, p1, result.fraction);
+    // Access extra info.
+    if (registry.any_of<edyn::box_shape>(result.entity)) {
+        // Since the hit entity has a `box_shape`, it means the info is a `box_raycast_info`.
+        auto info = std::get<edyn::box_raycast_info>(result.info_var);
+        // Get the index of the face that was hit...
+        auto face_idx = info.face_index;
+        // ...then do something with it...
+    }
+}
 
-auto &aabb_override = registry.emplace<edyn::AABB_override>(body);
-aabb_override = edyn::shape_aabb(box, edyn::vector3_zero, edyn::quaternion_identity);
-aabb_override.min.y -= 0.504; // Add offset at the bottom.
+// The delegate will be invoked when the result is sent back from the simulation worker.
+auto delegate = entt::delegate(entt::connect_arg_t<&process_raycast_result>{});
+edyn::raycast_async(registry, p0, p1, delegate);
 ```
+
+In a pre/post step callback, the former `edyn::raycast` must be used, independent of the execution mode. It's just important to remember that in the asynchronous case, the callback is running in a background thread and operating on the simulation worker's registry.
+
+The `result` contains the entity that was hit first by the ray, or it may be `entt::null` if nothing was hit. It also contains the fraction between `p0` and `p1` where the intersection occurs, which allows the intersection point to be calculated using linear interpolation. It also contains the normal vector at the point of intersection and extra info in the `info_var` member. The contents of the variant `info_var` depends on the type of shape that was hit. It is empty for a `edyn::sphere_shape` since there's no extra information for a sphere intersection, or in case a `edyn::polyhedron_shape` is hit, it has a `edyn::polyhedron_raycast_info` which contains the index of the face that was hit.
 
 # Angles
 
@@ -522,7 +510,7 @@ Entities that must be shared across the network must have a `edyn::networked_tag
 
 ## Registry snapshots
 
-Client and server exchange registry snapshots with each other which contain a set of entities and components to be imported into their registries. Snapshots are sent regularly many times per second (between 10 and 30 times per second, usually) and will only include components that have changed recently. It will often include rigid body transforms and velocities, as these change all the time. 
+Client and server exchange registry snapshots with each other which contain a set of entities and components to be imported into their registries. Snapshots are sent regularly many times per second (between 10 and 30 times per second, usually) and will only include components that have changed recently. It will often include rigid body transforms and velocities, as these change all the time.
 
 These snapshots operate on the assumption that packet loss will happen, thus they can be sent through an unreliable channel via UDP. To decrease the chances that the latest state of a component won't be delivered, when a networked component changes, it will be included repeatedly in the next few packets.
 
@@ -632,10 +620,10 @@ This function will be called when de/serializing registry snapshot packets.
 
 Components can be tagged as _input_ by deriving from `edyn::network_input` which turns them into components that are fully owned by the client and the server will always accept their state, as long as they don't fail data validation. Components that are user input (e.g. steering of a vehicle) should be tagged as such.
 
-Whenever an input component changes, it must be marked as dirty so it'll be included in the next registry snapshot packet. In fact, it will be included in the next few snapshots to decrease chances of the data not reaching the server since packet loss is possible. This means only idempotent inputs can be shared in this form, because they will be received at the other end multiple times and changes that happen in between snapshots will no be captured, meaning that a slight amount of data loss wouldn't affect the behavior of the simulation much.
+Whenever an input component changes, it will be included in the next few snapshots to decrease chances of the data not reaching the server since packet loss is possible. This means only idempotent inputs can be shared in this form, because they will be received at the other end multiple times and changes that happen in between snapshots will no be captured, meaning that a slight amount of data loss wouldn't affect the behavior of the simulation much.
 
-For inputs that are not idempotent, _actions_ can be used instead. Actions are one-shot events that must be evaluated and then discarded, and can be registered separately in the call to `edyn::register_external_components` and `edyn::register_networked_components` (they must be specified in both). It's important to note that **actions are not components**. Instead, they are accumulated in `edyn::action_list`s and consumed at the end of each update. The `edyn::action_list`s are sent to the island workers and then processed in an external system. They're also deleted afterwards. To add actions, simply emplace or get the current `edyn::action_list<Action>` for that entity and add it to its list and mark it as dirty. That will ensure the action will be sent to the workers and will be included in the next registry snapshot. 
+For inputs that are not idempotent, _actions_ can be used instead. Actions are one-shot events that must be evaluated and then discarded, and can be registered separately in the call to `edyn::register_external_components` and `edyn::register_networked_components` (they must be specified in both). It's important to note that **actions are not components**. Instead, they are accumulated in `edyn::action_list`s and consumed at the end of each update. The `edyn::action_list`s are sent to the simulation worker and then processed in a step callback. They're also deleted afterwards. To add actions, simply emplace or get the current `edyn::action_list<Action>` for that entity and add it to its list.
 
 At the end of each update, before clearing all action lists, they're added to an _action history_ which holds a timestamped list of the most recent actions. The history is included in every registry snapshot, meaning that even if one snapshot is lost, the following one will contain the actions that happened at that point in time, thus decreasing the probability of an action not reaching the server.
 
-It's also necessary to write serialization functions for every action which is not an empty type.
+It's also necessary to write serialization functions for every action that is not an empty type.

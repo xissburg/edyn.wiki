@@ -2,7 +2,7 @@ This document shows how to use `Edyn` in practice.
 
 # Introduction
 
-`Edyn` is a real-time physics simulation engine focused on constrained rigid body simulation. On top of that, it seeks to have the capacity to simulate very large worlds leveraging multithreading and distributed simulation.
+`Edyn` is a real-time physics simulation engine focused on constrained rigid body simulation. It seeks to have the capacity to simulate very large worlds leveraging multithreading and distributed simulation.
 
 It operates in conjunction with an `entt::registry` which makes it ideal for any ECS-oriented project that uses [`EnTT`](https://github.com/skypjack/entt). One of the great advantages is that no weird conversions must be done to and from the registry and an object-oriented physics engine. All the relevant physics information is associated with the entity, i.e. the `edyn::present_position` and `edyn::present_orientation` components can be obtained from the registry and used to render the entity and the `edyn::linvel` and `edyn::angvel` components hold the velocity of the rigid body and can be used for any other purposes such as motion blur or Doppler effect.
 
@@ -33,19 +33,20 @@ It operates in conjunction with an `entt::registry` which makes it ideal for any
 - Ray-casting.
 - Collision filtering.
 - Collision events.
+- Networked physics.
 
 # The physics step
 
 This is the order of major updates:
 
-1. Process messages and registry operations, thus synchronizing state with the main registry, which might create new entities in the local registry.
-2. Run broad-phase collision detection. Contact manifolds are created and destroyed in this step.
-3. Run narrow-phase collision detection. Closest point calculations are performed and contact points are created.
-4. Apply external forces such as gravity.
-5. Solve constraints.
-6. Apply constraint impulses.
-7. Integrate velocities to obtain new positions and orientations.
-8. Send registry operations accumulated during step to coordinator.
+1. Run broad-phase collision detection. Contact manifolds are created and destroyed in this step.
+2. Run narrow-phase collision detection. Closest point calculations are performed and contact points are created.
+3. Apply external forces such as gravity.
+4. Solve constraints.
+5. Apply constraint impulses.
+6. Integrate velocities to obtain new positions and orientations.
+
+Collision events are recorded in step #2 but are delivered at the end of the step. This ensures the collision impulse calculated in step #4 will be available by the time the collision event is processed by the application.
 
 # Simulation islands
 
@@ -57,15 +58,17 @@ When all rigid bodies in an island comes to rest, the island is set to sleep, i.
 
 # Execution modes
 
-_Edyn_ can be executed in sequential or asynchronous mode, more specifically:
+`Edyn` can be executed in sequential or asynchronous mode, more specifically:
 
 - Sequential: runs the simulation in the calling thread. All the work is done in the call to `edyn::update`. It will only dispatch jobs to run in a background thread for non-blocking tasks such as loading pages in a `edyn::paged_triangle_mesh`.
 - Sequential multi-threaded: identical to the sequential mode except that it will conditionally parallelize parts of the update cycle, mostly using `edyn::parallel_for` in tasks such as narrowphase collision detection and solving constraints per island.
 - Asynchronous: offloads as much work as possible to background threads to make the call to `edyn::update` as lightweight as possible. This is the highest performing execution mode since it frees up the main thread which generally has a lot more to do than just physics simulation. Using the engine in this mode requires extra steps due to the asynchronous nature of many operations. See the [asynchronous execution](#asynchronous-execution) section for more details.
 
+The asynchronous mode is the default.
+
 # Creating a scene and running a simulation
 
-_Edyn_ can be run in one more _EnTT_ registries. Call `edyn::attach(registry)` to make a `entt::registry` ready to be used for physics simulation, and then create rigid bodies and constraints in the registry. In the main loop of the application, `edyn::update(registry)` must be called to step the simulation forward.
+`Edyn` can be run in one more `EnTT` registries. Call `edyn::attach(registry)` to make a `entt::registry` ready to be used for physics simulation, and then create rigid bodies and constraints in the registry. In the main loop of the application, `edyn::update(registry)` must be called to step the simulation forward.
 
 ```cpp
 // Initialization.
@@ -77,7 +80,7 @@ auto floor_def = edyn::rigidbody_def();
 floor_def.kind = edyn::rigidbody_kind::rb_static;
 floor_def.material->restitution = 1;
 floor_def.material->friction = 0.5;
-// Plane at the origin with normal pointing up.
+// Plane at the origin with normal pointing upwards.
 floor_def.shape = edyn::plane_shape{{0, 1, 0}, 0};
 edyn::make_rigidbody(registry, floor_def);
 
@@ -88,8 +91,6 @@ def.mass = 10;
 def.restitution = 0;
 // Box with 0.2 half-length in all dimensions.
 def.shape = edyn::box_shape{0.2, 0.2, 0.2};
-// Set moment of inertia from mass and shape assigned previously.
-def.update_inertia();
 auto entity = edyn::make_rigidbody(registry, def);
 // Extra components of your own can be assigned to the returned entity.
 // An existing entity can be passed to `edyn::make_rigidbody` as well, such as:
@@ -120,6 +121,8 @@ Rigid bodies can be of three types:
 Some shapes can only be used with static rigid bodies, i.e. `edyn::plane_shape`, `edyn::mesh_shape` and `edyn::paged_mesh_shape`. There's no moment of inertia calculation for these shapes and there's no collision detection algorithm implemented between them. They also ignore any transforms applied to the rigid body (i.e. `edyn::position` and `edyn::orientation`) for performance and complexity reasons.
 
 Shapes are optional. Rigid bodies without a shape are termed _amorphous_ and do not take part in collision detection. They can be constrained with other rigid bodies however and be used as internal components of a machine such as drive-train components of a vehicle.
+
+Moment of inertia is calculated from shape and mass by default. The `edyn::rigidbody_def` has an optional custom inertia that can be assigned. If the body is dynamic and has no shape, the custom inertia must be assigned.
 
 The material is optional. It is non-empty by default. If reset (i.e. `def.material.reset()`), the rigid body will not respond to collisions, i.e. collisions will be detected and contact points will be generated but no `edyn::contact_constraint` will be created. These kinds of bodies are known as _sensors_ because they can be used with [collision events](#observing-collision-events) to detect when another body enters a certain volume in the world.
 
@@ -178,22 +181,22 @@ In asynchronous execution mode, these callbacks are invoked in the simulation wo
 
 # Asynchronous execution
 
-When _Edyn_ is initialized in asynchronous mode, there are extra details that must be considered. A simulation worker runs in the background and performs the bulk of the work, allowing the main thread to focus on other things.
+When `Edyn` is initialized in asynchronous mode, there are extra details that must be considered. A simulation worker runs in the background and performs the bulk of the work, allowing the main thread to focus on other things.
 
 ## Modifying components
 
-It's necessary to ensure that changes to components in the main registry are made visible to `Edyn` when running in asynchronous mode, because these changes must be propagated to the simulation worker. The correct way to do so is via the `entt::registry::replace` and `entt::registry::patch` functions, which trigger the invocation of component update observers. Direct assignment to a reference of a component will not work.
+It's necessary to ensure that changes to components in the main registry are made visible to `Edyn` when running in asynchronous mode, because these changes must be propagated to the simulation worker. The correct way to do so is via the `entt::registry::replace` and `entt::registry::patch` functions, which trigger the invocation of component update observers. If a value is assigned directly to a component reference or pointer, `entt::registry::patch` must be called without the second argument `func`.
 
 ## External components
 
-To propagate changes from the main registry to the simulation worker, `Edyn` must know which components must be replicated. Among `Edyn`'s own components, it's known which must be replicated, but it's impossible to decipher which of your components must also be replicated. For that reason, these _external components_ must be registered.
+To propagate changes from the main registry to the simulation worker, `Edyn` must know which components must be replicated. Among `Edyn`'s own components, it knows which must be replicated, but it's impossible to decipher which of your components must also be replicated. For that reason, these _external components_ must be registered.
 
 ```cpp
 struct ext_component {};
 // Make Edyn aware of external component.
 edyn::register_external_components<ext_component>(registry);
-// Now the external components will be available in the registry given to a
-// pre/post step callback.
+// Now the external components will be available in the simulation worker
+// and in the pre/post step callback.
 ```
 
 The entities in the simulation worker's registry do not match up with the entities in the main registry, since in `EnTT` there's no possibility of creating an entity with a specific value. Thus, _entity mapping_ is done, i.e. for every new entity in the main registry, a corresponding new entity is created in the simulation worker's registry and a bidirectional map is established. For that reason, components that contain `entt::entity` values need to be transformed into simulation worker's space when imported, and vice-versa. If your external component has an `entt::entity` in it, it has to be registered with `EnTT`'s runtime reflection system `entt::meta` and at the very least, all members that contain entities (be it a plain `entt::entity` or a container of entities such as `std::vector<entt::entity>`) must be specified. `Edyn` will search through the members registered in `entt::meta` to find which ones contain entities and map them from remote to local.
@@ -382,8 +385,6 @@ auto def = edyn::rigidbody_def();
 def.mass = 100;
 def.shape = edyn::box_shape{0.2, 0.2, 0.2};
 def.center_of_mass = {0.1, 0.1, 0.1};
-// Calculate moment of inertia using the parallel axis theorem.
-def.update_inertia();
 auto entity = edyn::make_rigidbody(registry, def);
 
 // It can also be changed dynamically later.

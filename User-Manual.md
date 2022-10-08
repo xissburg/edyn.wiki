@@ -4,7 +4,7 @@ This document shows how to use `Edyn` in practice.
 
 `Edyn` is a real-time physics simulation engine focused on constrained rigid body simulation. On top of that, it seeks to have the capacity to simulate very large worlds leveraging multithreading and distributed simulation.
 
-It operates in conjunction with an `entt::registry` which makes it ideal for any ECS-oriented project that uses [`EnTT`](https://github.com/skypjack/entt). One of the great advantages is that no weird conversions must be done to and from the registry and an object-oriented physics engine. All the relevant physics information is associated with the entity, i.e. the `edyn::present_position` and `edyn::present_orientation` components can be obtained from the registry and used to render the entity and the `edyn::linvel` and `edyn::angvel` components hold the velocity of the rigid body and can be used for any
+It operates in conjunction with an `entt::registry` which makes it ideal for any ECS-oriented project that uses [`EnTT`](https://github.com/skypjack/entt). One of the great advantages is that no weird conversions must be done to and from the registry and an object-oriented physics engine. All the relevant physics information is associated with the entity, i.e. the `edyn::present_position` and `edyn::present_orientation` components can be obtained from the registry and used to render the entity and the `edyn::linvel` and `edyn::angvel` components hold the velocity of the rigid body and can be used for any other purposes such as motion blur or Doppler effect.
 
 # Features
 

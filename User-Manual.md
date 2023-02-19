@@ -532,8 +532,7 @@ void send_edyn_packet_to_client(entt::registry &registry,
 {
     auto data = std::vector<uint8_t>{};
     auto archive = edyn::memory_output_archive(data);
-    // Safe to use const_cast because an output archive will not modify the argument.
-    archive(const_cast<edyn::packet::edyn_packet &>(packet));
+    archive(packet);
 
     // Then send `data` over the network...
 }
@@ -567,8 +566,7 @@ void send_edyn_packet_to_server(const edyn::packet::edyn_packet &packet)
 {
     auto data = std::vector<uint8_t>{};
     auto archive = edyn::memory_output_archive(data);
-    // Safe to use const_cast because an output archive will not modify the argument.
-    archive(const_cast<edyn::packet::edyn_packet &>(packet));
+    archive(packet);
 
     // Then send `data` over the network...
 }
@@ -589,6 +587,18 @@ if (!archive.failed()) {
 The `edyn::update_network_client` function must be called regularly, before `edyn::update`, to perform the client-side duties, such as processing created and destroyed networked entities, publishing registry snapshots, and starting extrapolation jobs and merging their results into the simulation.
 
 For more details, see [basic_networking.cpp](https://github.com/xissburg/edyn-testbed/blob/master/client/src/basic_networking.cpp) for an example of a client setup using [ENet](https://github.com/lsalzman/enet).
+
+## Assets
+
+When entities enter the AABB of interest of a client, the server will package all of their components into a `edyn::packet::create_entity` packet and send it to the client which will be able to instantiate the same entities with all their components (note that all entities in the island are included). A problem with this standard behavior is that often, entities belong to a group which has particular information associated with it, and a lot of this information is static, and could be quite large. An example would be a polyhedron shape. Other information would be graphical elements and sounds that must be loaded along with the physics asset. This information could be available locally and not have to be transferred by the game server, which should instead focus on the real-time interaction among players.
+
+Using _asset references_, it is possible to declare and asset and insert networked entities into it to form a group that will be instantiated in the other end with minimal effort by the game server. When an entity that belongs to an asset enters the AABB of interest, the client will be notified that an entity of an asset with a certain ID entered the zone. With the asset ID, the client can obtain the asset, instantiate it and link the local entities to server entities via the common internal entity IDs contained in the asset which are globally unique. 
+
+To instantiate an asset in the server, first create the rigid bodies, constraints and external entities and their components as usual, and then create an asset entity with an `edyn::asset_ref` component which contains the unique asset ID. Then for every entity that should be networked, use `edyn::assign_to_asset` to insert it into the asset and declare which components should be synchronized on instantiation.
+
+The client should subscribe to the `edyn::network_client_entity_entered_sink` to be notified of asset entities that entered its AABB of interest. Using the asset ID present in the replicated `edyn::asset_ref`, the client can obtain the asset from file, from cache or download it from a data server. If the asset is available immediately, it should be instantiated and then linked using `edyn::client_link_asset`, which will do the job of linking local and remote entities. If the asset needs to be loaded asynchronously, do not call `edyn::client_link_asset` just yet. Instead, call `edyn::client_asset_ready` when the asset has finished loading and is ready to be instantiated. This call will request the state of relevant components first so the asset can be instantiated in the correct initial state. The client should subscribe to `edyn::network_client_instantiate_asset_sink` which will be triggered when the initial state arrives and the asset can be instantiated there.
+
+See the vehicle networking example in [Edyn Testbed](https://github.com/xissburg/edyn-testbed/) for a complete implementation.
 
 ## Discontinuities
 

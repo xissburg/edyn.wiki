@@ -399,7 +399,7 @@ All constraint pivots are relative to the origin. That includes contact points. 
 
 The properties of the current shape of a rigid body can be changed directly without any extra steps and the effects will be immediately applied into the simulation. It's just important to remember that in asynchronous mode either the `entt::registry::replace` or `entt::registry::patch` functions must be called to propagate changes to the simulation worker.
 
-To assign a shape of a different type or clear the current shape to turn a rigid body amorphous, the `edyn::rigidbody_set_shape` function must be called. It takes an `std::optional<shapes_variant_t>` which can contain any of the supported shapes or could be empty to make the rigid body amorphous.
+To assign a shape of a different type or clear the current shape to turn a rigid body amorphous, the `edyn::rigidbody_set_shape` function must be called. It takes an `std::optional<edyn::shapes_variant_t>` which can contain any of the supported shapes or could be empty to make the rigid body amorphous.
 
 # Closest point calculation
 

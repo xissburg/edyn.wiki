@@ -128,6 +128,8 @@ Moment of inertia is calculated from shape and mass by default. The `edyn::rigid
 
 The material is optional. It is non-empty by default. If reset (i.e. `def.material.reset()`), the rigid body will not respond to collisions, i.e. collisions will be detected and contact points will be generated but no `edyn::contact_constraint` will be created. These kinds of bodies are known as _sensors_ because they can be used with [collision events](#observing-collision-events) to detect when another body enters a certain volume in the world.
 
+To destroy a rigid body simply destroy the entity, such as `registry.destroy(entity)`. To destroy a rigid body while preserving the entity, call `edyn::clear_rigidbody`. This enables one entity to be used for your own particular purposes other than just being a rigid body.
+
 # Creating constraints
 
 Constraints can be created between a pair of rigid bodies to tie their motion in some way. Use the `edyn::make_constraint` function to create constraints. It takes a pair of rigid body entities and an optional setup function as arguments. It ensures the properties assigned are propagated to the simulation worker when running in asynchronous execution mode.

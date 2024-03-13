@@ -118,6 +118,8 @@ Rigid bodies can be of three types:
 - Static: a rigid body which does not move. It has infinite mass and inertia.
 - Kinematic: a rigid body with infinite mass and inertia which can be moved programmatically.
 
+The initial type is specified in the `edyn::rigidbody_def::kind` property and can be changed during run time using `edyn::rigidbody_set_kind`.
+
 Some shapes can only be used with static rigid bodies, i.e. `edyn::plane_shape`, `edyn::mesh_shape` and `edyn::paged_mesh_shape`. There's no moment of inertia calculation for these shapes and there's no collision detection algorithm implemented between them. They also ignore any transforms applied to the rigid body (i.e. `edyn::position` and `edyn::orientation`) for performance and complexity reasons.
 
 Shapes are optional. Rigid bodies without a shape are termed _amorphous_ and do not take part in collision detection. They can be constrained with other rigid bodies however and be used as internal components of a machine such as drive-train components of a vehicle.

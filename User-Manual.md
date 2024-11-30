@@ -655,3 +655,7 @@ For inputs that are not idempotent, _actions_ can be used instead. Actions are o
 At the end of each update, before clearing all action lists, they're added to an _action history_ which holds a timestamped list of the most recent actions. The history is included in every registry snapshot, meaning that even if one snapshot is lost, the following one will contain the actions that happened at that point in time, thus decreasing the probability of an action not reaching the server.
 
 It's also necessary to write serialization functions for every action that is not an empty type.
+
+# Threads
+
+`Edyn` is designed as a multi-threaded engine from the ground up. By default, `Edyn` creates threads using [`std::thread`](https://en.cppreference.com/w/cpp/thread/thread). To use a different thread system, replace the [`start_thread_func`](https://github.com/xissburg/edyn/blob/c7551dd3fe99808175e1d7cbb59265b4ea6e8123/include/edyn/edyn.hpp#L54) in `edyn::init_config` before starting the engine.

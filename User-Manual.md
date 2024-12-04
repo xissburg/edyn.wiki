@@ -659,3 +659,8 @@ It's also necessary to write serialization functions for every action that is no
 # Threads
 
 `Edyn` is designed as a multi-threaded engine from the ground up. By default, `Edyn` creates threads using [`std::thread`](https://en.cppreference.com/w/cpp/thread/thread). To use a different thread system, replace the [`start_thread_func`](https://github.com/xissburg/edyn/blob/c7551dd3fe99808175e1d7cbb59265b4ea6e8123/include/edyn/edyn.hpp#L54) in `edyn::init_config` before starting the engine.
+
+## External task system
+
+`Edyn` comes with a background task scheduling system, represented by the [`edyn::job_dispatcher`](https://github.com/xissburg/edyn/blob/master/include/edyn/parallel/job_dispatcher.hpp) which starts its own set of threads. It is possible to use an alternative task system by providing the [`edyn::init_config::enqueue_task`](https://github.com/xissburg/edyn/blob/0a3428af4cb8f8dadfc0b46ccf1979c616670c76/include/edyn/edyn.hpp#L58) and [`edyn::init_config::enqueue_task_wait`](https://github.com/xissburg/edyn/blob/0a3428af4cb8f8dadfc0b46ccf1979c616670c76/include/edyn/edyn.hpp#L60) functions on start up. In this case, the `edyn::job_dispatcher` is not initialized and no additional threads are created by `Edyn`.
+See [enkiTS](https://github.com/xissburg/edyn-testbed/blob/master/client/src/enkits.cpp) and [Taskflow](https://github.com/xissburg/edyn-testbed/blob/master/client/src/taskflow.cpp) examples on the testbed for more details.

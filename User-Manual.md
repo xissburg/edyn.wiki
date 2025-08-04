@@ -664,3 +664,7 @@ It's also necessary to write serialization functions for every action that is no
 
 `Edyn` comes with a background task scheduling system, represented by the [`edyn::job_dispatcher`](https://github.com/xissburg/edyn/blob/master/include/edyn/parallel/job_dispatcher.hpp) which starts its own set of threads. It is possible to use an alternative task system by providing the [`edyn::init_config::enqueue_task`](https://github.com/xissburg/edyn/blob/0a3428af4cb8f8dadfc0b46ccf1979c616670c76/include/edyn/edyn.hpp#L58) and [`edyn::init_config::enqueue_task_wait`](https://github.com/xissburg/edyn/blob/0a3428af4cb8f8dadfc0b46ccf1979c616670c76/include/edyn/edyn.hpp#L60) functions on start up. In this case, the `edyn::job_dispatcher` is not initialized and no additional threads are created by `Edyn`.
 See [enkiTS](https://github.com/xissburg/edyn-testbed/blob/master/client/src/enkits.cpp) and [Taskflow](https://github.com/xissburg/edyn-testbed/blob/master/client/src/taskflow.cpp) examples on the testbed for more details.
+
+# Profiling
+
+`Edyn` will measure the execution time and size of the physics tasks on each update if it's compiled with profiling enabled, either using the Conan option `enable_profiling` or the CMake variable `EDYN_DISABLE_PROFILING`. If enabled, [`edyn::profile_timers` and `edyn::profile_counters`](https://github.com/xissburg/edyn/blob/master/include/edyn/context/profile.hpp) will be available in the registry context. In a networked application, the `edyn::profile_network` context variable will be available as well, both in client and server.

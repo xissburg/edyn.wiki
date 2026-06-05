@@ -412,9 +412,9 @@ The properties of the current shape of a rigid body can be changed directly with
 
 To assign a shape of a different type or clear the current shape to turn a rigid body amorphous, the `edyn::rigidbody_set_shape` function must be called. It takes an `std::optional<edyn::shapes_variant_t>` which can contain any of the supported shapes or could be empty to make the rigid body amorphous.
 
-# Closest point calculation
+# Collision detection and closest point calculation
 
-The collision detection APIs can be used independently. The `edyn::collide` function is overloaded for every pair of shape type and it calculates the closest points between them.
+The collision detection APIs can be used independently. The `edyn::collide` function is overloaded for every pair of shape type and it optionally calculates the closest points between them.
 
 ```cpp
 // Calculate closest points between two boxes.
@@ -440,6 +440,8 @@ if (result.num_points > 0) {
     }
 }
 ```
+
+The member `boolean_test` can be set to true in the `edyn::collision_context` if closest point calculation is not needed. In this case `num_points` will be greater than zero in `edyn::collision_result` if the shapes intersect.
 
 Each point in the result, which is of type `edyn::collision_result::collision_point`, contains the closest points in object space (`pivotA` and `pivotB`) the contact normal and the signed distance.
 
